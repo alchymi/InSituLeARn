@@ -165,6 +165,23 @@ export async function seedQrQuest(
   return { experience, spot, contents };
 }
 
+export const SAMPLE_QUESTIONS = [
+  {
+    id: 'q1', text: 'Que fait-on avant d’ouvrir l’armoire ?', multiple: false, explanation: 'Toujours consigner d’abord.',
+    choices: [{ id: 'a', text: 'On consigne', correct: true }, { id: 'b', text: 'On ouvre directement', correct: false }],
+  },
+  {
+    id: 'q2', text: 'Quels EPI sont obligatoires ?', multiple: true,
+    choices: [{ id: 'a', text: 'Gants isolants', correct: true }, { id: 'b', text: 'Écran facial', correct: true }, { id: 'c', text: 'Casquette', correct: false }],
+  },
+];
+
+export async function seedQuiz(user: TestUser, experienceId: string, targetId: string, questions = SAMPLE_QUESTIONS) {
+  return user.pb.collection('quizzes').create({
+    experience: experienceId, target: targetId, title: 'Quiz sécurité', questions, passPercent: 60, isActive: true,
+  });
+}
+
 /** Log an API-created editor into the back-office UI. */
 export async function loginEditor(page: Page, user: TestUser) {
   await page.goto(`${EDITOR_URL}/login`);
@@ -174,7 +191,7 @@ export async function loginEditor(page: Page, user: TestUser) {
   await expect(page.getByRole('heading', { name: 'Mes quêtes' })).toBeVisible();
 }
 
-/** Assert that a PocketBase call is refused by the API rules (400/403/404 depending on the rule). */
+/** Assert that a PocketBase call is refused (400/401/403/404 depending on the rule or route). */
 export async function expectRejected(call: Promise<unknown>) {
   let error: unknown = null;
   try {
@@ -183,5 +200,5 @@ export async function expectRejected(call: Promise<unknown>) {
     error = e;
   }
   expect(error, 'the request should have been rejected by the API rules').toBeInstanceOf(ClientResponseError);
-  expect([400, 403, 404]).toContain((error as ClientResponseError).status);
+  expect([400, 401, 403, 404]).toContain((error as ClientResponseError).status);
 }

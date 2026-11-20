@@ -34,13 +34,27 @@ async function fetchRecord(learnerId: string, experienceId: string): Promise<Pro
 export async function pullProgress(experienceId: string, slug: string, totalSpots: number): Promise<ProgressState | null> {
   if (!loadCard()) return null;
   const card = await ensureLearner();
-  const remote = await fetchRecord(card.id, experienceId);
-  if (!remote) return null;
+  const [remote, attempts] = await Promise.all([
+    fetchRecord(card.id, experienceId),
+    pb.collection('quiz_attempts').getFullList<{ target: string; percent: number; passed: boolean; created: string }>({
+      filter: pb.filter('learner = {:l} && experience = {:e}', { l: card.id, e: experienceId }),
+      fields: 'target,percent,passed,created',
+    }).catch(() => []),
+  ]);
+  if (!remote && attempts.length === 0) return null;
   const local = loadProgress(slug);
-  const discovered = merge(local.discovered, remote.discovered ?? []);
+  const discovered = merge(local.discovered, remote?.discovered ?? []);
+  // Best quiz result per spot, local and server attempts combined
+  const quizzes = { ...local.quizzes };
+  for (const a of attempts) {
+    const prev = quizzes[a.target];
+    if (!prev || a.percent > prev.percent) quizzes[a.target] = { percent: a.percent, passed: a.passed, at: a.created };
+  }
   const merged: ProgressState = {
+    ...local,
     discovered,
-    completedAt: local.completedAt || remote.completedAt || (discovered.length >= totalSpots ? new Date().toISOString() : undefined),
+    quizzes,
+    completedAt: local.completedAt || remote?.completedAt || (discovered.length >= totalSpots ? new Date().toISOString() : undefined),
   };
   saveProgress(slug, merged);
   return merged;
@@ -55,7 +69,13 @@ export function pushProgress(experienceId: string, slug: string): Promise<void> 
     const local = loadProgress(slug);
     const remote = await fetchRecord(card.id, experienceId);
     const discovered = merge(remote?.discovered ?? [], local.discovered);
-    const body = { discovered, completedAt: local.completedAt || remote?.completedAt || null };
+    const body = {
+      discovered,
+      completedAt: local.completedAt || remote?.completedAt || null,
+      // Shown to the quest owner on the results page (the code must be ours — checked by the API rule)
+      learnerCode: card.code,
+      learnerName: card.displayName,
+    };
     if (remote) await pb.collection('learner_progress').update(remote.id, body);
     else await pb.collection('learner_progress').create({ ...body, learner: card.id, experience: experienceId });
   };

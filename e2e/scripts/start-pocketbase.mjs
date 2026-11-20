@@ -5,7 +5,7 @@
  * - Downloads the official PocketBase binary (same version as server/pocketbase/Dockerfile)
  *   into e2e/.pb/bin on first run.
  * - Wipes e2e/.pb/data so every run starts from an empty database.
- * - Applies the real migrations from server/pocketbase/pb_migrations.
+ * - Applies the real migrations and hooks from server/pocketbase/pb_migrations + pb_hooks.
  *
  * Used by Playwright's `webServer` (see playwright.config.ts). No Docker required.
  */
@@ -24,6 +24,7 @@ const root = resolve(here, '..');
 const binDir = join(root, '.pb', 'bin', PB_VERSION);
 const dataDir = join(root, '.pb', 'data');
 const migrationsDir = resolve(root, '..', 'server', 'pocketbase', 'pb_migrations');
+const hooksDir = resolve(root, '..', 'server', 'pocketbase', 'pb_hooks');
 
 const isWin = process.platform === 'win32';
 const exe = join(binDir, isWin ? 'pocketbase.exe' : 'pocketbase');
@@ -61,7 +62,7 @@ mkdirSync(dataDir, { recursive: true });
 console.log(`[pb] serving on http://127.0.0.1:${PORT} (data: ${dataDir})`);
 const child = spawn(
   exe,
-  ['serve', `--http=127.0.0.1:${PORT}`, `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`],
+  ['serve', `--http=127.0.0.1:${PORT}`, `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`, `--hooksDir=${hooksDir}`],
   { stdio: 'inherit' }
 );
 

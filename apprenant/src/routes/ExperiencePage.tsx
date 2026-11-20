@@ -7,6 +7,8 @@ import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
 import { startQrScan } from '../lib/qrScan';
 import { pullProgress, pushProgress, resetServerProgress } from '../lib/progressSync';
 import { LearnerChip } from '../ui/LearnerChip';
+import { QuizPanel } from '../ui/QuizPanel';
+import { fetchQuestQuizzes } from '../lib/quiz';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
@@ -57,6 +59,10 @@ export default function ExperiencePage() {
   const [sheetSpot, setSheetSpot] = useState<TargetRecord | null>(null);
   const [foundSpot, setFoundSpot] = useState<TargetRecord | null>(null);
   const [debugSnap, setDebugSnap] = useState<DebugSnapshot[]>([]);
+  /** Spots with a quiz → number of questions. */
+  const [quizSpots, setQuizSpots] = useState<Record<string, number>>({});
+  /** Bumped when local progress changes outside `discovered` (quiz results) to refresh the grid. */
+  const [, setProgressVersion] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const arRef = useRef<ArExperience | null>(null);
@@ -111,6 +117,9 @@ export default function ExperiencePage() {
         pullProgress(exp.id, slug, targetsList.items.length)
           .then((merged) => { if (merged && !cancelled) setDiscovered(new Set(merged.discovered)); })
           .catch(() => { /* offline: local progress only */ });
+        fetchQuestQuizzes(exp.id)
+          .then((q) => { if (!cancelled) setQuizSpots(q); })
+          .catch(() => { /* no quiz info: badges hidden */ });
         // Warm up the AR engine while the user reads the landing screen (only if AR is used).
         if (exp.compiledTargets && targetsList.items.some((t) => spotKind(t) === 'image')) {
           loadArEngine().catch(() => { /* surfaced again on startScan */ });
@@ -311,6 +320,7 @@ export default function ExperiencePage() {
           onStart={startScan}
           onReset={handleReset}
           onOpenSpot={setSheetSpot}
+          quizSpots={quizSpots}
         />
       )}
       {phase === 'starting' && (
@@ -341,6 +351,7 @@ export default function ExperiencePage() {
             setSheetSpot(null);
           }}
           onExpand={(c) => setOverlay(c)}
+          footer={slug ? <QuizPanel key={sheetSpot.id} spotId={sheetSpot.id} slug={slug} onResult={() => setProgressVersion((v) => v + 1)} /> : null}
         />
       )}
       {overlay && <ContentOverlay content={overlay} onClose={() => setOverlay(null)} />}
@@ -433,7 +444,9 @@ function LandingView({
   onStart,
   onReset,
   onOpenSpot,
+  quizSpots,
 }: {
+  quizSpots: Record<string, number>;
   slug: string;
   experience: ExperienceRecord;
   targets: TargetRecord[];
@@ -446,6 +459,9 @@ function LandingView({
   const count = discovered.size;
   const total = targets.length;
   const pct = total > 0 ? (count / total) * 100 : 0;
+  const quizResults = loadProgress(slug).quizzes ?? {};
+  const quizTotal = Object.keys(quizSpots).length;
+  const quizPassed = Object.keys(quizSpots).filter((id) => quizResults[id]?.passed).length;
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgba(59,130,246,0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), #09090B' }}>
@@ -489,6 +505,11 @@ function LandingView({
           <div className="mt-3 h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
             <div className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
+          {quizTotal > 0 && (
+            <p className="mt-2 text-[11px] text-zinc-500" data-testid="quiz-summary">
+              Quiz validés : <span className="text-zinc-300 font-medium">{quizPassed} / {quizTotal}</span>
+            </p>
+          )}
         </div>
 
         {total === 0 && (
@@ -500,7 +521,8 @@ function LandingView({
         {total > 0 && (
           <div className="mt-7 grid grid-cols-3 gap-3">
             {targets.map((t) => (
-              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)} />
+              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)}
+                    quiz={quizSpots[t.id] ? (quizResults[t.id]?.passed ? 'passed' : 'todo') : null} />
             ))}
           </div>
         )}
@@ -518,7 +540,9 @@ function LandingView({
   );
 }
 
-function Slot({ slug, target, unlocked, onOpen }: { slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void }) {
+function Slot({ slug, target, unlocked, onOpen, quiz }: {
+  slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void; quiz: 'todo' | 'passed' | null;
+}) {
   const isQr = spotKind(target) === 'qr';
   if (unlocked) {
     const polaroid = loadPolaroid(slug, target.id);
@@ -545,7 +569,13 @@ function Slot({ slug, target, unlocked, onOpen }: { slug: string; target: Target
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </div>
-        {polaroid && (
+        {quiz ? (
+          <div className={`absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full backdrop-blur-sm border ${
+            quiz === 'passed' ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-200' : 'bg-blue-500/30 border-blue-400/40 text-blue-100'
+          }`}>
+            {quiz === 'passed' ? 'quiz ✓' : 'quiz'}
+          </div>
+        ) : polaroid && (
           <div className="absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider text-white/60 font-medium px-1.5 py-0.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">
             souvenir
           </div>

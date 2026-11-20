@@ -11,7 +11,7 @@ Le POC initial est implémenté. La **source de vérité produit** reste [PRD_In
 ## Structure du repo (monorepo, 3 apps + PB)
 
 ```
-server/pocketbase/   PocketBase 0.22.57 (Go) — Dockerfile + pb_migrations/ (JS) + pb_data/ (volume, gitignoré)
+server/pocketbase/   PocketBase 0.22.57 (Go) — Dockerfile + pb_migrations/ (JS) + pb_hooks/ (routes JS) + pb_data/ (volume, gitignoré)
 editor/              Back-office éditeur — React, port dev 5174 (HTTP)
 apprenant/           App WebAR publique — React + Three.js + MindAR, port dev 8443 (HTTPS auto)
 phase0/              Prototype tracking nu (vanilla TS, sans React) — gardé pour référence, pas déployé
@@ -88,6 +88,15 @@ Les apprenants n'ont **pas** de compte `users`. Collection **auth séparée `lea
 - `learner_progress` (un enregistrement par apprenant × quête, index unique) : spots découverts, fusionnés (union) avec le localStorage par `lib/progressSync.ts` — à l'ouverture d'une quête (`pullProgress`) et à chaque découverte (`pushProgress`, sérialisé). « Réinitialiser » supprime aussi la copie serveur. Lisible par l'auteur de la quête.
 - ⚠ Création de carte publique et sans limite de débit (PocketBase 0.22 n'a pas de rate limiter) : limiter `/api/collections/learners/records` côté Cloudflare si abus.
 
+## Quiz (correction côté serveur) et hooks PocketBase
+
+Un quiz par spot (`quizzes`, migration `1700000007`), proposé en bas de la fiche du spot (`apprenant/src/ui/QuizPanel.tsx`), créé dans l'éditeur sur la page du spot (`editor/src/ui/QuizEditor.tsx`). `questions` = `[{ id, text, multiple, explanation?, choices: [{ id, text, correct }] }]` ; une question est juste si l'ensemble coché = l'ensemble des bonnes réponses.
+
+- **Les bonnes réponses ne quittent jamais le serveur** : `quizzes` n'est lisible que par l'auteur. Les apprenants passent par des routes custom (`server/pocketbase/pb_hooks/insitu_quiz.pb.js`) : `GET /api/insitu/spots/:spotId/quiz` (questions sans réponses), `GET /api/insitu/experiences/:id/quizzes` (spots qui ont un quiz), `POST /api/insitu/quizzes/:quizId/attempts` (carte apprenant requise → correction, enregistrement, corrections renvoyées).
+- `quiz_attempts` : `createRule`/`updateRule` = `null` — **seule la route** crée les tentatives (score infalsifiable). Lisibles par l'apprenant et l'auteur. `learner_progress` porte `learnerCode`/`learnerName`, et la règle impose `learnerCode = @request.auth.username`.
+- Page **Résultats** de l'éditeur (`/quests/:id/results`) : apprenants (code de carte, aucune donnée perso), spots découverts, meilleur score par quiz, taux de réussite par question, exports CSV (`;` + BOM pour Excel FR).
+- **Hooks JSVM 0.22** : chaque handler s'exécute dans un contexte isolé → les helpers partagés se chargent **dans** le handler via `require(\`${__hooks}/lib/quiz.js\`)` (fichiers sans suffixe `.pb.js` = non chargés comme hooks). Lire un champ json : `JSON.parse(record.getString("champ"))`. Les hooks sont copiés dans l'image Docker **et** montés par docker-compose (`--hooksDir=/pb/pb_hooks`), et chargés par le harness e2e.
+
 ## Pipeline de compilation `.mind` (≠ PRD)
 
 Contrairement au PRD (qui parlait de compilation manuelle/externe), **la compilation se fait dans le navigateur de l'éditeur, au moment de la publication** :
@@ -130,7 +139,7 @@ Côté front, filtres PocketBase **toujours** via `pb.filter('champ = {:param}',
 | Autorisation | rôles admin/editor/viewer | scope `createdBy`, self-register ouvert |
 | Éditeur HTML riche | TipTap | **Quill 2** |
 | Compilation `.mind` | manuelle / service externe | **in-browser à la publication**, mergée |
-| Contenu interactif | quiz / H5P | type `info` (HTML Quill) ; H5P supprimé |
+| Contenu interactif | quiz / H5P | type `info` (HTML Quill) ; H5P supprimé ; quiz par spot corrigé côté serveur (hooks) |
 | Tests | Playwright + Lighthouse | Playwright (`e2e/`) : UI éditeur/apprenant + règles d'API ; pas de Lighthouse |
 
 ## Contraintes WebAR (toujours valables)

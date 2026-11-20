@@ -1,6 +1,6 @@
 import { test, expect, devices } from '@playwright/test';
 import { APPRENANT_URL, EXTERNAL } from './env';
-import { MP3_TINY, newLearner, newUser, seedExperience, seedQrQuest } from './helpers';
+import { MP3_TINY, newLearner, newUser, seedExperience, seedQrQuest, seedQuiz } from './helpers';
 
 test.describe('apprenant (public WebAR app)', () => {
   test('home page renders', async ({ page }) => {
@@ -117,6 +117,49 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(pageB.getByText('Pas encore de carte')).toBeVisible();
     expect(await author.pb.collection('learner_progress').getFullList({ filter: `experience = "${experience.id}"` })).toHaveLength(0);
     await deviceB.close();
+  });
+
+  test('quiz after a spot: graded by the server, retake, best score kept', async ({ page }) => {
+    const author = await newUser('quiz-author');
+    const { experience, spot } = await seedQrQuest(author, { title: 'Quête quiz', spotName: 'Armoire' });
+    await seedQuiz(author, experience.id, spot.id);
+
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    const quiz = page.getByTestId('quiz-panel');
+    await expect(quiz).toContainText('2 questions');
+    await quiz.getByRole('button', { name: 'Commencer le quiz' }).click();
+
+    // 1st attempt: q1 right, q2 incomplete
+    await quiz.getByRole('radio', { name: 'On consigne' }).click();
+    await quiz.getByRole('button', { name: 'Question suivante' }).click();
+    await expect(quiz.getByText('Plusieurs réponses possibles')).toBeVisible();
+    await quiz.getByRole('checkbox', { name: 'Gants isolants' }).click();
+    await quiz.getByRole('button', { name: 'Valider mes réponses' }).click();
+    const result = page.getByTestId('quiz-result');
+    await expect(result).toContainText('50 %');
+    await expect(result).toContainText('il faut 60 % pour valider');
+    await expect(result).toContainText('Réponse attendue : Gants isolants, Écran facial');
+    await expect(result).toContainText('Toujours consigner d’abord.');
+
+    // Retake: everything right
+    await result.getByRole('button', { name: 'Recommencer' }).click();
+    await quiz.getByRole('radio', { name: 'On consigne' }).click();
+    await quiz.getByRole('button', { name: 'Question suivante' }).click();
+    await quiz.getByRole('checkbox', { name: 'Gants isolants' }).click();
+    await quiz.getByRole('checkbox', { name: 'Écran facial' }).click();
+    await quiz.getByRole('button', { name: 'Valider mes réponses' }).click();
+    await expect(result).toContainText('100 %');
+    await expect(result).toContainText('Quiz validé');
+
+    // Landing: quiz badge + summary
+    await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
+    await expect(page.getByTestId('quiz-summary')).toContainText('1 / 1');
+    await expect(page.getByRole('button', { name: 'Ouvrir la fiche Armoire' })).toContainText('quiz ✓');
+
+    // Both attempts stored server-side, attached to the learner card
+    const attempts = await author.pb.collection('quiz_attempts').getFullList({ filter: `experience = "${experience.id}"`, sort: 'created' });
+    expect(attempts.map((a) => a.percent)).toEqual([50, 100]);
+    expect(attempts[0].learnerCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
   });
 
   test('a card can be typed in by hand', async ({ page }) => {

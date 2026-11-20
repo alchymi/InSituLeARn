@@ -153,6 +153,10 @@ export default function ExperiencePage() {
         </Badge>
 
         <div className="ml-auto flex items-center gap-2">
+          <Link to={`/quests/${quest.id}/results`}
+                className="h-9 px-3 rounded-lg bg-white/[0.04] border border-white/10 text-[12px] text-zinc-200 hover:bg-white/[0.08] flex items-center">
+            Résultats
+          </Link>
           {isPublished && (
             <button
               onClick={() => navigator.clipboard?.writeText(publicUrl)}

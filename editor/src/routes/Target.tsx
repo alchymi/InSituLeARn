@@ -10,6 +10,7 @@ import { AUDIO_FILE_RE, isHttpUrl, parseVideoUrl } from '../lib/media';
 import { getConfig } from '../lib/config';
 import { spotKind, spotUrl } from '../lib/spots';
 import { QrCode } from '../ui/QrCode';
+import { QuizEditor } from '../ui/QuizEditor';
 
 export default function TargetPage() {
   const { id: questId, targetId } = useParams<{ id: string; targetId: string }>();
@@ -206,6 +207,14 @@ export default function TargetPage() {
               onContentChanged={() => queryClient.invalidateQueries({ queryKey: ['contents', targetId] })}
             />
           )}
+        </section>
+
+        <section>
+          <div className="flex items-center gap-3 mb-3">
+            <h2 className="text-[18px] font-semibold heading-tight">Quiz</h2>
+            <span className="text-[12px] text-zinc-500">proposé à l'apprenant après le spot</span>
+          </div>
+          <QuizEditor questId={questId!} targetId={targetId!} />
         </section>
 
         <Card className="border-red-500/20 bg-red-500/[0.03]">

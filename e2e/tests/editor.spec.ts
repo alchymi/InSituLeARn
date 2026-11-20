@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { APPRENANT_URL, EDITOR_URL } from './env';
-import { loginEditor, newUser, seedExperience, seedQrQuest, uid } from './helpers';
+import { loginEditor, newLearner, newUser, seedExperience, seedQrQuest, uid } from './helpers';
 
 test.describe('editor (back-office)', () => {
   test('redirects anonymous visitors to the login page', async ({ page }) => {
@@ -116,6 +116,40 @@ test.describe('editor (back-office)', () => {
     await loginEditor(page, user);
     await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}`);
     await expect(page.getByTestId('ar-stale')).toContainText('republie');
+  });
+
+  test('author a quiz on a spot, then read the results', async ({ page }) => {
+    const user = await newUser('quiz-editor');
+    const { experience, spot } = await seedQrQuest(user, { title: 'Quête résultats', spotName: 'Poste 1' });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${experience.id}/targets/${spot.id}`);
+
+    await page.getByRole('button', { name: 'Ajouter un quiz à ce spot' }).click();
+    const editor = page.getByTestId('quiz-editor');
+    await editor.getByLabel('Titre du quiz').fill('Contrôle poste 1');
+    await editor.getByLabel('Énoncé de la question 1').fill('Couleur du bouton d’arrêt ?');
+    await editor.getByLabel('Réponse 1 de la question 1').fill('Rouge');
+    // Only one answer filled in → validation error
+    await editor.getByRole('button', { name: 'Enregistrer le quiz' }).click();
+    await expect(editor.getByRole('alert')).toContainText('il faut au moins 2 réponses');
+    await editor.getByLabel('Réponse 2 de la question 1').fill('Vert');
+    await editor.getByRole('button', { name: 'Enregistrer le quiz' }).click();
+    await expect(editor.getByRole('button', { name: 'Enregistré ✓' })).toBeVisible();
+
+    const [saved] = await user.pb.collection('quizzes').getFullList({ filter: `target = "${spot.id}"` });
+    expect(saved.questions[0].choices.map((c: { text: string; correct: boolean }) => [c.text, c.correct])).toEqual([['Rouge', true], ['Vert', false]]);
+
+    // A learner answers through the public route
+    const learner = await newLearner();
+    await learner.pb.send(`/api/insitu/quizzes/${saved.id}/attempts`, { method: 'POST', body: { answers: { [saved.questions[0].id]: [saved.questions[0].choices[0].id] } } });
+
+    await page.goto(`${EDITOR_URL}/quests/${experience.id}/results`);
+    await expect(page.getByTestId('stat-attempts')).toHaveText('1');
+    await expect(page.getByTestId('learners-table')).toContainText(learner.code);
+    await expect(page.getByTestId('quiz-stats')).toContainText('réussite 100 %');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'CSV tentatives' }).click();
+    expect((await download).suggestedFilename()).toMatch(/tentatives\.csv$/);
   });
 
   test('login page does not pull the 3D / AR bundles', async ({ page }) => {

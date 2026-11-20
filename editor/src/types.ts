@@ -63,3 +63,50 @@ export type ArContentRecord = RecordModel & {
   order?: number;
   isVisible: boolean;
 };
+
+export interface QuizChoice {
+  id: string;
+  text: string;
+  correct: boolean;
+}
+
+export interface QuizQuestion {
+  id: string;
+  text: string;
+  multiple: boolean;
+  explanation?: string;
+  choices: QuizChoice[];
+}
+
+export type QuizRecord = RecordModel & {
+  experience: string;
+  target: string;
+  title?: string;
+  intro?: string;
+  questions: QuizQuestion[] | null;
+  passPercent?: number;
+  isActive: boolean;
+};
+
+export type QuizAttemptRecord = RecordModel & {
+  quiz: string;
+  experience: string;
+  target: string;
+  learner: string;
+  learnerCode?: string;
+  learnerName?: string;
+  results: Array<{ questionId: string; correct: boolean }> | null;
+  score: number;
+  maxScore: number;
+  percent: number;
+  passed: boolean;
+};
+
+export type LearnerProgressRecord = RecordModel & {
+  learner: string;
+  experience: string;
+  discovered: string[] | null;
+  completedAt?: string;
+  learnerCode?: string;
+  learnerName?: string;
+};

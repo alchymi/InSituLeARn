@@ -174,6 +174,17 @@ test.describe('PocketBase API rules', () => {
       await expectRejected(other.pb.collection('learner_progress').getOne(rec.id));
     });
 
+    test('the code shown to the quest owner must be the learner’s own', async () => {
+      const temp = await newLearner();
+      await expectRejected(temp.pb.collection('learner_progress').create({
+        learner: temp.id, experience: aliceExp.experience.id, discovered: [], learnerCode: other.code,
+      }));
+      const ok = await temp.pb.collection('learner_progress').create({
+        learner: temp.id, experience: aliceExp.experience.id, discovered: [], learnerCode: temp.code, learnerName: 'Moi',
+      });
+      await expectRejected(temp.pb.collection('learner_progress').update(ok.id, { learnerCode: other.code }));
+    });
+
     test('a learner cannot edit quests', async () => {
       await expectRejected(learner.pb.collection('ar_contents').update(aliceExp.content.id, { title: 'pwned' }));
       await expectRejected(
@@ -187,6 +198,85 @@ test.describe('PocketBase API rules', () => {
       await temp.pb.collection('learners').delete(temp.id);
       const left = await alice.pb.collection('learner_progress').getFullList({ filter: alice.pb.filter('learner = {:l}', { l: temp.id }) });
       expect(left).toHaveLength(0);
+    });
+  });
+
+  test.describe('quizzes (server-side grading)', () => {
+    const QUESTIONS = [
+      { id: 'q1', text: 'Avant d’ouvrir l’armoire ?', multiple: false, explanation: 'On consigne d’abord.',
+        choices: [{ id: 'a', text: 'Consigner', correct: true }, { id: 'b', text: 'Ouvrir', correct: false }] },
+      { id: 'q2', text: 'EPI obligatoires ?', multiple: true,
+        choices: [{ id: 'a', text: 'Gants', correct: true }, { id: 'b', text: 'Lunettes', correct: true }, { id: 'c', text: 'Casquette', correct: false }] },
+    ];
+    let quizId: string;
+    let learner: TestLearner;
+
+    test.beforeAll(async () => {
+      const quiz = await alice.pb.collection('quizzes').create({
+        experience: aliceExp.experience.id, target: aliceExp.target.id, title: 'Quiz sécurité',
+        questions: QUESTIONS, passPercent: 60, isActive: true,
+      });
+      quizId = quiz.id;
+      learner = await newLearner();
+    });
+
+    test('answers are never exposed: the collection is private, the route strips them', async () => {
+      expect(await anonClient().collection('quizzes').getFullList()).toHaveLength(0);
+      await expectRejected(anonClient().collection('quizzes').getOne(quizId));
+      await expectRejected(learner.pb.collection('quizzes').getOne(quizId));
+
+      const { quiz } = await anonClient().send(`/api/insitu/spots/${aliceExp.target.id}/quiz`, { method: 'GET' });
+      expect(quiz.id).toBe(quizId);
+      expect(quiz.questions).toHaveLength(2);
+      expect(JSON.stringify(quiz)).not.toMatch(/correct|explanation|On consigne/);
+
+      const { items } = await anonClient().send(`/api/insitu/experiences/${aliceExp.experience.id}/quizzes`, { method: 'GET' });
+      expect(items).toEqual([{ id: quizId, spot: aliceExp.target.id, title: 'Quiz sécurité', questionCount: 2 }]);
+    });
+
+    test('a spot without quiz returns null; a draft quest is not reachable', async () => {
+      const spot = await alice.pb.collection('targets').create({ experience: aliceExp.experience.id, name: 'Sans quiz', kind: 'qr', isActive: true });
+      expect((await anonClient().send(`/api/insitu/spots/${spot.id}/quiz`, { method: 'GET' })).quiz).toBeNull();
+      await alice.pb.collection('targets').delete(spot.id);
+      await expectRejected(anonClient().send(`/api/insitu/spots/${malloryExp.target.id}/quiz`, { method: 'GET' }));
+    });
+
+    test('grading is done by the server and stored', async () => {
+      // Anonymous submissions are refused
+      await expectRejected(anonClient().send(`/api/insitu/quizzes/${quizId}/attempts`, { method: 'POST', body: { answers: {} } }));
+
+      const half = await learner.pb.send(`/api/insitu/quizzes/${quizId}/attempts`, {
+        method: 'POST', body: { answers: { q1: ['a'], q2: ['a'] } }, // q2 incomplete → wrong
+      });
+      expect(half.attempt).toMatchObject({ score: 1, maxScore: 2, percent: 50, passed: false });
+      expect(half.results[1]).toMatchObject({ questionId: 'q2', correct: false, correctChoiceIds: ['a', 'b'] });
+      expect(half.results[0].explanation).toBe('On consigne d’abord.');
+
+      const full = await learner.pb.send(`/api/insitu/quizzes/${quizId}/attempts`, {
+        method: 'POST', body: { answers: { q1: ['a'], q2: ['b', 'a', 'zzz'] } }, // unknown ids ignored
+      });
+      expect(full.attempt).toMatchObject({ score: 2, percent: 100, passed: true });
+
+      // Stored with the learner code; visible to the learner and to the quest owner only
+      const mine = await learner.pb.collection('quiz_attempts').getFullList({ sort: 'created' });
+      expect(mine.map((a) => a.percent)).toEqual([50, 100]);
+      const ownerView = await alice.pb.collection('quiz_attempts').getFullList({ filter: alice.pb.filter('quiz = {:q}', { q: quizId }) });
+      expect(ownerView.every((a) => a.learnerCode === learner.code)).toBe(true);
+      expect(await mallory.pb.collection('quiz_attempts').getFullList()).toHaveLength(0);
+    });
+
+    test('scores cannot be forged through the generic API', async () => {
+      await expectRejected(learner.pb.collection('quiz_attempts').create({
+        quiz: quizId, experience: aliceExp.experience.id, target: aliceExp.target.id, learner: learner.id, score: 2, maxScore: 2, percent: 100, passed: true,
+      }));
+      const [first] = await learner.pb.collection('quiz_attempts').getFullList();
+      await expectRejected(learner.pb.collection('quiz_attempts').update(first.id, { percent: 100 }));
+    });
+
+    test('another author cannot attach a quiz to someone else’s spot', async () => {
+      await expectRejected(mallory.pb.collection('quizzes').create({
+        experience: malloryExp.experience.id, target: aliceExp.target.id, questions: QUESTIONS, isActive: true,
+      }));
     });
   });
 

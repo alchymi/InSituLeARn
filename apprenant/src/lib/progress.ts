@@ -1,6 +1,14 @@
+export interface QuizResult {
+  percent: number;
+  passed: boolean;
+  at: string;
+}
+
 export interface ProgressState {
   discovered: string[]; // target IDs
   completedAt?: string;
+  /** Best quiz result per spot id. */
+  quizzes?: Record<string, QuizResult>;
 }
 
 const KEY_PREFIX = 'insitu:progress:';
@@ -27,8 +35,8 @@ export function markDiscovered(slug: string, targetId: string, totalTargets: num
   const current = loadProgress(slug);
   if (current.discovered.includes(targetId)) return current;
   const next: ProgressState = {
+    ...current,
     discovered: [...current.discovered, targetId],
-    completedAt: current.completedAt,
   };
   if (next.discovered.length >= totalTargets && !next.completedAt) {
     next.completedAt = new Date().toISOString();
@@ -51,4 +59,15 @@ export function targetHues(targetId: string): { h1: number; h2: number; h3: numb
     h3: (h * 13) % 360,
     rot: (h * 17) % 360,
   };
+}
+
+/** Keep the best result per spot (a retake never lowers the recorded score). */
+export function recordQuizResult(slug: string, spotId: string, result: QuizResult): ProgressState {
+  const current = loadProgress(slug);
+  const prev = current.quizzes?.[spotId];
+  const better = !prev || result.percent > prev.percent || (result.passed && !prev.passed);
+  if (!better) return current;
+  const next: ProgressState = { ...current, quizzes: { ...current.quizzes, [spotId]: result } };
+  saveProgress(slug, next);
+  return next;
 }
