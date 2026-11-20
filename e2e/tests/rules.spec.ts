@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  anonClient, expectRejected, MP3_TINY, newLearner, newUser, seedExperience, uid,
+  anonClient, expectRejected, MP3_TINY, newLearner, newUser, pbAdmin, seedExperience, setSignupMode, uid,
   type Seeded, type TestLearner, type TestUser,
 } from './helpers';
 
@@ -125,6 +125,69 @@ test.describe('PocketBase API rules', () => {
     test('can still update their own profile', async () => {
       const updated = await mallory.pb.collection('users').update(mallory.id, { name: 'Mallory renamed' });
       expect(updated.name).toBe('Mallory renamed');
+    });
+  });
+
+  test.describe('super admins', () => {
+    test('INSITU_SUPERADMINS promotes a listed email only once it is verified', async () => {
+      const boss = anonClient();
+      const password = 'boss-password-123';
+      const email = 'boss@e2e.test'; // listed in INSITU_SUPERADMINS by the harness
+      await boss.collection('users').create({ email, password, passwordConfirm: password, name: 'Boss' });
+      // Unverified (anyone could have registered this address): no promotion
+      const first = await boss.collection('users').authWithPassword(email, password);
+      expect(first.record.role).toBe('');
+
+      // Verified in the PocketBase dashboard → promoted at next sign-in / refresh
+      const admin = await pbAdmin();
+      await admin.collection('users').update(first.record.id, { verified: true });
+      const refreshed = await boss.collection('users').authRefresh();
+      expect(refreshed.record.role).toBe('admin');
+
+      // Full access to other editors' content
+      const draft = await boss.collection('experiences').getOne(malloryExp.experience.id);
+      expect(draft.status).toBe('draft');
+      await boss.collection('ar_contents').update(malloryExp.content.id, { title: 'Corrigé par un admin' });
+      expect((await boss.collection('users').getFullList()).length).toBeGreaterThanOrEqual(3);
+
+      // Role management and quest transfer
+      await boss.collection('users').update(mallory.id, { role: 'admin' });
+      await boss.collection('users').update(mallory.id, { role: 'editor' });
+      await boss.collection('experiences').update(malloryExp.experience.id, { createdBy: alice.id });
+      await boss.collection('experiences').update(malloryExp.experience.id, { createdBy: mallory.id });
+    });
+
+    test('a regular editor gets none of it', async () => {
+      expect((await mallory.pb.collection('users').getFullList()).map((u) => u.id)).toEqual([mallory.id]);
+      await expectRejected(mallory.pb.collection('users').update(alice.id, { role: 'editor' }));
+      await expectRejected(mallory.pb.collection('app_settings').update('insitusettings1', { signupMode: 'open' }));
+      await expectRejected(mallory.pb.collection('app_settings').getOne('insitusettings1'));
+    });
+  });
+
+  test.describe('editor sign-up policy', () => {
+    test.afterAll(async () => { await setSignupMode('open'); });
+
+    test('open (default): anyone may register; the policy is public', async () => {
+      expect(await anonClient().send('/api/insitu/auth-config', { method: 'GET' })).toEqual({ signupMode: 'open' });
+    });
+
+    test('sso / closed: password self-registration is refused', async () => {
+      for (const mode of ['sso', 'closed'] as const) {
+        await setSignupMode(mode);
+        expect((await anonClient().send('/api/insitu/auth-config', { method: 'GET' })).signupMode).toBe(mode);
+        const email = `${uid(mode + '-')}@e2e.test`;
+        await expectRejected(anonClient().collection('users').create({ email, password: 'pw-12345678', passwordConfirm: 'pw-12345678' }));
+      }
+    });
+
+    test('closed: a super admin can still create accounts', async () => {
+      await setSignupMode('closed');
+      const boss = anonClient();
+      await boss.collection('users').authWithPassword('boss@e2e.test', 'boss-password-123');
+      const email = `${uid('invited-')}@e2e.test`;
+      const created = await boss.collection('users').create({ email, password: 'pw-12345678', passwordConfirm: 'pw-12345678', name: 'Invitée', emailVisibility: true });
+      expect(created.email).toBe(email);
     });
   });
 

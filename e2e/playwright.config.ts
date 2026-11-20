@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APPRENANT_URL, EDITOR_URL, EXTERNAL, PB_URL, SCANNER_SPOT_ID } from './tests/env';
+import { APPRENANT_URL, EDITOR_URL, EXTERNAL, MOCK_OIDC_URL, PB_ADMIN, PB_URL, SCANNER_SPOT_ID, SUPERADMIN_EMAILS } from './tests/env';
 import { makeQrVideo } from './scripts/make-qr-video';
 
 /**
@@ -34,7 +34,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-chrome',
-      testMatch: /editor\.spec\.ts/,
+      testMatch: /(editor|auth)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -66,6 +66,18 @@ export default defineConfig({
       timeout: 120_000,
       stdout: 'ignore',
       stderr: 'pipe',
+      env: {
+        PB_ADMIN_EMAIL: PB_ADMIN.email,
+        PB_ADMIN_PASSWORD: PB_ADMIN.password,
+        INSITU_SUPERADMINS: SUPERADMIN_EMAILS.join(','),
+      },
+    },
+    {
+      command: 'node scripts/mock-oidc.mjs',
+      url: `${MOCK_OIDC_URL}/.well-known/openid-configuration`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: 'ignore',
     },
     {
       command: 'pnpm --dir ../editor exec vite --host 127.0.0.1 --port 5184 --strictPort',

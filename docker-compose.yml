@@ -12,6 +12,8 @@ services:
     restart: unless-stopped
     ports:
       - "${POCKETBASE_PORT:-8092}:8090"
+    environment:
+      INSITU_SUPERADMINS: ${INSITU_SUPERADMINS:-}
     volumes:
       - ./server/pocketbase/pb_data:/pb/pb_data
       - ./server/pocketbase/pb_migrations:/pb/pb_migrations

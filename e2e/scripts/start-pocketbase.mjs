@@ -59,6 +59,14 @@ await ensureBinary();
 rmSync(dataDir, { recursive: true, force: true });
 mkdirSync(dataDir, { recursive: true });
 
+// Dashboard admin (PocketBase "superuser") used by tests to configure auth providers, like a real admin would.
+const adminEmail = process.env.PB_ADMIN_EMAIL || 'e2e-admin@e2e.test';
+const adminPassword = process.env.PB_ADMIN_PASSWORD || 'e2e-admin-password';
+// `admin create` needs an initialized database: apply the migrations first.
+execFileSync(exe, ['migrate', 'up', `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`, `--hooksDir=${hooksDir}`], { stdio: 'inherit' });
+const out = execFileSync(exe, ['admin', 'create', adminEmail, adminPassword, `--dir=${dataDir}`], { encoding: 'utf8' });
+if (!/Successfully/i.test(out)) throw new Error(`admin create failed: ${out}`);
+
 console.log(`[pb] serving on http://127.0.0.1:${PORT} (data: ${dataDir})`);
 const child = spawn(
   exe,

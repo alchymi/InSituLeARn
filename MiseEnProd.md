@@ -206,6 +206,18 @@ Vérifie ensuite que les 3 collections métier existent : `experiences`, `target
 
 ---
 
+## Étape 6 bis — SSO et super admins (optionnel)
+
+Pour connecter les éditeurs via Authentik (ou tout fournisseur OIDC) et désigner les super admins :
+suivre [docs/SSO-Authentik.md](docs/SSO-Authentik.md). Variable à ajouter dans `.env` :
+`INSITU_SUPERADMINS=email1,email2` puis `docker compose up -d pocketbase`.
+
+Les règles métier côté serveur (quiz corrigés, politique d'inscription, super admins) sont des hooks
+dans `server/pocketbase/pb_hooks/`, copiés dans l'image et montés par docker-compose comme les migrations :
+après un `git pull`, un `docker compose up -d --build` suffit.
+
+---
+
 ## Étape 7 — Test end-to-end production
 
 1. Aller sur `https://insituadmin.futursimple.club/` → page de login.

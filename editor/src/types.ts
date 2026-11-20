@@ -3,8 +3,9 @@ import type { RecordModel } from 'pocketbase';
 export type UserRecord = RecordModel & {
   email: string;
   name?: string;
-  role?: 'admin' | 'editor';
+  role?: 'admin' | 'editor' | '';
   avatar?: string;
+  verified?: boolean;
 };
 
 export type ExperienceStatus = 'draft' | 'published' | 'archived';

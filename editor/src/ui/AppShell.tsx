@@ -1,6 +1,6 @@
 import { type PropsWithChildren } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../stores/auth';
+import { isSuperAdmin, useAuth } from '../stores/auth';
 import { Logo } from './index';
 
 export function AppShell({ children }: PropsWithChildren) {
@@ -25,6 +25,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
         <nav className="space-y-0.5 flex-1">
           <NavItem to="/" icon={GridIcon}>Mes quêtes</NavItem>
+          {isSuperAdmin(user) && <NavItem to="/admin" icon={ShieldIcon}>Administration</NavItem>}
           <NavItem to="/medias" icon={ImageIcon} disabled>Médias</NavItem>
           <NavItem to="/settings" icon={GearIcon} disabled>Paramètres</NavItem>
         </nav>
@@ -35,7 +36,7 @@ export function AppShell({ children }: PropsWithChildren) {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[12px] font-medium truncate">{user?.name || user?.email}</p>
-            <p className="text-[10px] text-zinc-500">Cliquer pour déconnecter</p>
+            <p className="text-[10px] text-zinc-500">{isSuperAdmin(user) ? 'Super admin · ' : ''}Cliquer pour déconnecter</p>
           </div>
         </div>
       </aside>
@@ -104,6 +105,14 @@ function GearIcon({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+
+function ShieldIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
     </svg>
   );
 }

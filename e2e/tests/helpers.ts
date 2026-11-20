@@ -1,6 +1,6 @@
 import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase';
 import { expect, type Page } from '@playwright/test';
-import { EDITOR_URL, PB_URL } from './env';
+import { EDITOR_URL, MOCK_OIDC_URL, PB_ADMIN, PB_URL } from './env';
 
 /** Smallest valid PNG (1×1, transparent) — enough to satisfy the sourceImage mime check. */
 export const PNG_1x1 = Buffer.from(
@@ -95,6 +95,45 @@ export async function seedExperience(
   });
 
   return { experience, target, content };
+}
+
+/** PocketBase dashboard admin ("superuser") — bypasses API rules, used to configure the instance. */
+export async function pbAdmin() {
+  const pb = anonClient();
+  await pb.admins.authWithPassword(PB_ADMIN.email, PB_ADMIN.password);
+  return pb;
+}
+
+export type SignupMode = 'open' | 'sso' | 'closed';
+
+export async function setSignupMode(mode: SignupMode) {
+  await (await pbAdmin()).collection('app_settings').update('insitusettings1', { signupMode: mode });
+}
+
+/** Enable (or disable) the generic OIDC provider pointing at the mock IdP — what an admin does for Authentik. */
+export async function configureOidc(enabled: boolean, displayName = 'Authentik (test)') {
+  await (await pbAdmin()).settings.update({
+    oidcAuth: {
+      enabled,
+      clientId: 'insitu-editor',
+      clientSecret: 'e2e-secret',
+      authUrl: `${MOCK_OIDC_URL}/authorize`,
+      tokenUrl: `${MOCK_OIDC_URL}/token`,
+      userApiUrl: `${MOCK_OIDC_URL}/userinfo`,
+      displayName,
+      pkce: true,
+    },
+  });
+}
+
+/** Choose who "logs in" at the mock identity provider. */
+export async function setIdpIdentity(identity: { sub: string; email: string; name: string; email_verified?: boolean }) {
+  const res = await fetch(`${MOCK_OIDC_URL}/__e2e/identity`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email_verified: true, ...identity }),
+  });
+  if (!res.ok) throw new Error(`mock IdP: HTTP ${res.status}`);
 }
 
 export interface TestLearner {

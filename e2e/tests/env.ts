@@ -13,3 +13,10 @@ export const APPRENANT_URL = process.env.E2E_APPRENANT_URL ?? 'https://127.0.0.1
 
 /** Fixed id of the QR spot shown by the fake camera (scanner.spec.ts). PocketBase ids: 15 × [a-z0-9]. */
 export const SCANNER_SPOT_ID = 'e2eqrspot000001';
+
+/** Mock OpenID Connect provider standing in for Authentik (scripts/mock-oidc.mjs). */
+export const MOCK_OIDC_URL = 'http://127.0.0.1:8098';
+/** PocketBase dashboard admin created by the harness (scripts/start-pocketbase.mjs). */
+export const PB_ADMIN = { email: 'e2e-admin@e2e.test', password: 'e2e-admin-password' };
+/** Given to PocketBase as INSITU_SUPERADMINS: these emails become super admins once verified. */
+export const SUPERADMIN_EMAILS = ['boss@e2e.test', 'sso.boss@e2e.test'];

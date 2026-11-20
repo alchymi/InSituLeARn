@@ -79,6 +79,14 @@ Un **spot** = un enregistrement `targets`. `targets.kind` (migration `1700000005
 - **Un seul bouton « Scanner »** côté apprenant : si la quête a des spots image compilés → MindAR, et les QR sont lus **dans le même flux caméra** (`arRef.current.video`) ; sinon → caméra simple (`QrCamera.tsx`). Détection : `BarcodeDetector` natif si dispo, sinon `jsqr` chargé à la demande (`src/lib/qrScan.ts`). Un QR scanné avec l'appareil photo natif du téléphone ouvre directement `/s/<id>` (pas besoin de l'app).
 - Interprétation d'un QR : `parseScan` (`src/lib/spots.ts`, dupliqué) — seul le **chemin** compte (le QR peut avoir été imprimé avec un autre hostname du même déploiement), ids validés.
 
+## Authentification des éditeurs (agnostique) et super admins
+
+- **Aucun code spécifique à un fournisseur** : `editor/src/routes/Auth.tsx` affiche ce que PocketBase déclare via `listAuthMethods()` — un bouton par fournisseur OAuth2/OIDC activé dans le tableau de bord (Authentik, Keycloak, Entra ID, Google…) et le formulaire mot de passe seulement s'il est activé. Guide : [docs/SSO-Authentik.md](docs/SSO-Authentik.md). La popup SSO est ouverte **synchroniquement** dans le clic (sinon Safari/iOS la bloque), puis pointée par `urlCallback`.
+- **Politique d'inscription** (`app_settings`, singleton `insitusettings1`, modifiable dans la console *Administration*) : `open` | `sso` | `closed`, appliquée par des hooks (`pb_hooks/insitu_auth.pb.js`) — l'inscription par mot de passe est refusée en `sso`/`closed`, la création au premier login SSO refusée en `closed`. Exposée publiquement par `GET /api/insitu/auth-config`.
+- **Super admins** : `INSITU_SUPERADMINS` (emails) → promus au login **seulement si l'email est vérifié** (SSO ou vérifié dans le tableau de bord), sinon n'importe qui créerait un compte non vérifié avec l'adresse du chef. Console `editor/src/routes/Admin.tsx` : politique d'inscription, rôles, toutes les quêtes, transfert de propriété.
+- PocketBase 0.22 ne recopie pas le nom fourni par l'IdP : le hook `onRecordAuthRequest` le reprend (`e.meta`) et rend l'email visible (lecture des comptes déjà limitée au propriétaire + super admins).
+- Tests : `e2e/tests/auth.spec.ts` joue le vrai flux OIDC contre un fournisseur simulé (`e2e/scripts/mock-oidc.mjs`, `oauth2-mock-server`), configuré via l'API admin de PocketBase. Le harness crée un compte admin du tableau de bord (`migrate up` puis `admin create`).
+
 ## Carte apprenant (identité anonyme)
 
 Les apprenants n'ont **pas** de compte `users`. Collection **auth séparée `learners`** (migration `1700000006`) : `username` = code de la carte (`K7Q4-M2XD`, base32 Crockford), mot de passe = clé aléatoire de 16 caractères, `displayName` = pseudonyme généré. Aucun email (refusé par la règle de création), aucune donnée personnelle.
@@ -95,7 +103,7 @@ Un quiz par spot (`quizzes`, migration `1700000007`), proposé en bas de la fich
 - **Les bonnes réponses ne quittent jamais le serveur** : `quizzes` n'est lisible que par l'auteur. Les apprenants passent par des routes custom (`server/pocketbase/pb_hooks/insitu_quiz.pb.js`) : `GET /api/insitu/spots/:spotId/quiz` (questions sans réponses), `GET /api/insitu/experiences/:id/quizzes` (spots qui ont un quiz), `POST /api/insitu/quizzes/:quizId/attempts` (carte apprenant requise → correction, enregistrement, corrections renvoyées).
 - `quiz_attempts` : `createRule`/`updateRule` = `null` — **seule la route** crée les tentatives (score infalsifiable). Lisibles par l'apprenant et l'auteur. `learner_progress` porte `learnerCode`/`learnerName`, et la règle impose `learnerCode = @request.auth.username`.
 - Page **Résultats** de l'éditeur (`/quests/:id/results`) : apprenants (code de carte, aucune donnée perso), spots découverts, meilleur score par quiz, taux de réussite par question, exports CSV (`;` + BOM pour Excel FR).
-- **Hooks JSVM 0.22** : chaque handler s'exécute dans un contexte isolé → les helpers partagés se chargent **dans** le handler via `require(\`${__hooks}/lib/quiz.js\`)` (fichiers sans suffixe `.pb.js` = non chargés comme hooks). Lire un champ json : `JSON.parse(record.getString("champ"))`. Les hooks sont copiés dans l'image Docker **et** montés par docker-compose (`--hooksDir=/pb/pb_hooks`), et chargés par le harness e2e.
+- **Hooks JSVM 0.22** : chaque handler s'exécute dans un contexte isolé → les helpers partagés se chargent **dans** le handler via ``require(`${__hooks}/lib/quiz.js`)`` (fichiers sans suffixe `.pb.js` = non chargés comme hooks). Lire un champ json : `JSON.parse(record.getString("champ"))`. Les hooks sont copiés dans l'image Docker **et** montés par docker-compose (`--hooksDir=/pb/pb_hooks`), et chargés par le harness e2e.
 
 ## Pipeline de compilation `.mind` (≠ PRD)
 
@@ -122,7 +130,7 @@ Points clés :
   - Un objet AR peut porter `userData.onTap` (géré par l'objet lui-même), `userData.onHide` (cible perdue) et `userData.dispose` (arrêt) — `ArExperience` les appelle.
 - `ar_contents` porte la transfo 3D (`position/rotation/scale` XYZ — rotations en **degrés** en base, converties en radians au build) et `actionType` (`none | open_modal | open_url | next_step`).
 
-**Règles d'accès** : pas de modèle de rôles `admin/editor/viewer` appliqué. L'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants). Le **self-register est ouvert**. Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). Le champ `users.role` existe mais n'est pas utilisé pour l'autorisation, et ne peut pas être posé via l'API publique.
+**Règles d'accès** : l'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants), **sauf les super admins** (`users.role = 'admin'`, migration `1700000008`) qui ont tous les droits — toujours testé via `(@request.auth.collectionName = 'users' && @request.auth.role = 'admin')` pour qu'un jeton apprenant ne puisse jamais correspondre. Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). `users.role` ne peut être posé que par un super admin.
 
 Migration `1700000003_harden_access_rules.js` : une règle d'update PocketBase ne vérifie que l'enregistrement **tel qu'il est stocké**, pas les valeurs soumises. Il faut donc **toujours** contraindre les champs de relation/propriété dans `@request.data` (ex. `@request.data.experience:isset = false || @request.data.experience = experience`), sinon un compte quelconque peut déplacer son contenu dans l'expérience publiée d'un autre. Même logique en création : `ar_contents` exige `target.experience = experience`, `experiences` exige `@request.data.createdBy = @request.auth.id`.
 
@@ -136,7 +144,7 @@ Côté front, filtres PocketBase **toujours** via `pb.filter('champ = {:param}',
 |---|---|---|
 | Structure front | un seul `frontend/src/` avec adapters | deux apps séparées `editor/` + `apprenant/` (+ `phase0/`) |
 | Hiérarchie données | organizations→projects→experiences→… | users→experiences→targets→ar_contents |
-| Autorisation | rôles admin/editor/viewer | scope `createdBy`, self-register ouvert |
+| Autorisation | rôles admin/editor/viewer | scope `createdBy` + super admins (`role = admin`) ; inscription `open`/`sso`/`closed` ; SSO OIDC agnostique |
 | Éditeur HTML riche | TipTap | **Quill 2** |
 | Compilation `.mind` | manuelle / service externe | **in-browser à la publication**, mergée |
 | Contenu interactif | quiz / H5P | type `info` (HTML Quill) ; H5P supprimé ; quiz par spot corrigé côté serveur (hooks) |
