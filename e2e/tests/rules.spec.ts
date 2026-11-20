@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { anonClient, expectRejected, newUser, seedExperience, uid, type Seeded, type TestUser } from './helpers';
+import { anonClient, expectRejected, MP3_TINY, newUser, seedExperience, uid, type Seeded, type TestUser } from './helpers';
 
 /**
  * API rules — run against a real PocketBase 0.22.57 with the repo's migrations.
@@ -122,6 +122,45 @@ test.describe('PocketBase API rules', () => {
     test('can still update their own profile', async () => {
       const updated = await mallory.pb.collection('users').update(mallory.id, { name: 'Mallory renamed' });
       expect(updated.name).toBe('Mallory renamed');
+    });
+  });
+
+  test.describe('media content types', () => {
+    test('video (link) and audio (uploaded file) contents are accepted and publicly readable', async () => {
+      const video = await alice.pb.collection('ar_contents').create({
+        experience: aliceExp.experience.id,
+        target: aliceExp.target.id,
+        type: 'video',
+        title: 'Démo',
+        embedUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        isVisible: true,
+      });
+      const form = new FormData();
+      form.append('experience', aliceExp.experience.id);
+      form.append('target', aliceExp.target.id);
+      form.append('type', 'audio');
+      form.append('title', 'Consigne audio');
+      form.append('isVisible', 'true');
+      form.append('media', new Blob([MP3_TINY], { type: 'audio/mpeg' }), 'consigne.mp3');
+      const audio = await alice.pb.collection('ar_contents').create(form);
+      expect(audio.media).toMatch(/\.mp3$/);
+
+      const pb = anonClient();
+      const types = (await pb.collection('ar_contents').getFullList({
+        filter: pb.filter('experience = {:id}', { id: aliceExp.experience.id }),
+      })).map((c) => c.type);
+      expect(types).toEqual(expect.arrayContaining(['video', 'audio']));
+
+      await alice.pb.collection('ar_contents').delete(video.id);
+      await alice.pb.collection('ar_contents').delete(audio.id);
+    });
+
+    test('an unknown content type is refused', async () => {
+      await expectRejected(
+        alice.pb.collection('ar_contents').create({
+          experience: aliceExp.experience.id, target: aliceExp.target.id, type: 'h5p', isVisible: true,
+        })
+      );
     });
   });
 

@@ -33,7 +33,7 @@ export type TargetRecord = RecordModel & {
   isActive: boolean;
 };
 
-export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info';
+export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio';
 
 export type ArContentRecord = RecordModel & {
   experience: string;

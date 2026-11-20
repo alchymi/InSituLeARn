@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { EDITOR_URL } from './env';
-import { uid } from './helpers';
+import { loginEditor, newUser, seedExperience, uid } from './helpers';
 
 test.describe('editor (back-office)', () => {
   test('redirects anonymous visitors to the login page', async ({ page }) => {
@@ -36,6 +36,33 @@ test.describe('editor (back-office)', () => {
     const card = page.getByRole('link', { name: new RegExp(title) });
     await expect(card).toBeVisible();
     await expect(card.getByText('draft')).toBeVisible();
+  });
+
+  test('add a YouTube video and an iframe to a spot', async ({ page }) => {
+    const user = await newUser('media-editor');
+    const seeded = await seedExperience(user, { published: false });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}/targets/${seeded.target.id}`);
+    await expect(page.getByRole('heading', { name: 'Cible 1' })).toBeVisible();
+
+    // Video from a YouTube watch link → provider detected, embeddable preview shown
+    await page.getByRole('button', { name: 'Ajouter un contenu' }).click();
+    await page.getByLabel('Type').selectOption('video');
+    await page.getByLabel('Titre (optionnel)').fill('Geste de sécurité');
+    await page.getByLabel('Lien de la vidéo').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await expect(page.getByTestId('video-provider')).toHaveText(/YouTube détecté/);
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByTestId('content-row').filter({ hasText: 'Geste de sécurité' })).toContainText('vidéo');
+
+    // Iframe with an invalid URL is refused client-side, then accepted once fixed
+    await page.getByRole('button', { name: 'Ajouter un contenu' }).click();
+    await page.getByLabel('Type').selectOption('embed');
+    await page.getByLabel('URL de la page à afficher').fill('javascript:alert(1)');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByText('Indique une URL http(s) valide.')).toBeVisible();
+    await page.getByLabel('URL de la page à afficher').fill('https://example.org/module');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByTestId('content-row').filter({ hasText: 'example.org/module' })).toContainText('iframe');
   });
 
   test('login page does not pull the 3D / AR bundles', async ({ page }) => {

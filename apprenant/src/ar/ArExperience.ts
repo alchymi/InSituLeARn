@@ -157,7 +157,7 @@ export class ArExperience {
           this.attachedFlag[i] = true;
           console.log('[AR] attach', i, this.targets[i].name);
         } else if (!tracked && this.attachedFlag[i]) {
-          for (const c of this.childrenCache[i]) a.group.remove(c);
+          for (const c of this.childrenCache[i]) { a.group.remove(c); c.userData.onHide?.(); }
           this.attachedFlag[i] = false;
           console.log('[AR] detach', i, this.targets[i].name);
         }
@@ -190,6 +190,7 @@ export class ArExperience {
   }
 
   stop() {
+    for (const list of this.childrenCache) for (const c of list) c.userData.dispose?.();
     try { this.mindar.renderer.setAnimationLoop(null); } catch { /* ignore */ }
     try { this.mindar.stop(); } catch { /* ignore */ }
     if (this.onTapHandler) {
@@ -209,7 +210,11 @@ export class ArExperience {
       if (j === keepIdx) continue;
       const g = this.anchors[j].group;
       // Detach everything (defensive: anything in the group that we might have missed)
-      while (g.children.length > 0) g.remove(g.children[g.children.length - 1]);
+      while (g.children.length > 0) {
+        const child = g.children[g.children.length - 1];
+        g.remove(child);
+        child.userData.onHide?.();
+      }
       g.matrix.identity();
       g.matrixWorld.identity();
       g.position.set(0, 0, 0);
@@ -233,7 +238,13 @@ export class ArExperience {
       const hits = this.raycaster.intersectObjects(this.mindar.scene.children, true);
       for (const hit of hits) {
         if (!isVisibleInHierarchy(hit.object)) continue;
-        const tagged = findContentIdAncestor(hit.object);
+        // Contents that handle their own tap (e.g. a video playing on the target)
+        const handler = findUserDataAncestor(hit.object, 'onTap') as (() => void) | null;
+        if (handler) {
+          handler();
+          return;
+        }
+        const tagged = findUserDataAncestor(hit.object, 'contentId') as string | null;
         if (tagged) {
           const content = this.contents.find((c) => c.id === tagged);
           if (content) {
@@ -248,10 +259,10 @@ export class ArExperience {
   }
 }
 
-function findContentIdAncestor(obj: THREE.Object3D | null): string | null {
+function findUserDataAncestor(obj: THREE.Object3D | null, key: string): unknown {
   let cur: THREE.Object3D | null = obj;
   while (cur) {
-    if (cur.userData?.contentId) return cur.userData.contentId as string;
+    if (cur.userData?.[key]) return cur.userData[key];
     cur = cur.parent;
   }
   return null;

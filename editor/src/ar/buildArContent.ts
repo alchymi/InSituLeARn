@@ -3,7 +3,24 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
 import { sanitizeRichHtml } from '../lib/sanitize';
 import { pbFileUrl } from '../lib/pb';
+import { isHttpUrl, parseVideoUrl } from '../lib/media';
 import type { ArContentRecord } from '../types';
+import { buildMarker, buildVideoPlane } from './markers';
+
+/** URL of the uploaded media file, else the external link (video / audio contents). */
+export function contentMediaUrl(content: ArContentRecord): string | null {
+  if (content.media) return pbFileUrl(content, content.media);
+  return isHttpUrl(content.embedUrl) ? content.embedUrl : null;
+}
+
+async function buildVideo(content: ArContentRecord): Promise<THREE.Object3D | null> {
+  const src = contentMediaUrl(content);
+  if (!src) return null;
+  const parsed = content.media ? { kind: 'file' as const, src } : parseVideoUrl(src);
+  if (!parsed) return null;
+  if (parsed.kind === 'file') return buildVideoPlane(parsed.src, content.title, true);
+  return buildMarker('play', content.title);
+}
 
 const gltfLoader = new GLTFLoader();
 
@@ -28,7 +45,13 @@ export async function buildArContent(content: ArContentRecord): Promise<THREE.Ob
       obj = await buildGlbModel(content);
       break;
     case 'embed':
-      obj = buildEmbedMarker(content);
+      obj = isHttpUrl(content.embedUrl) ? buildMarker('web', content.title) : null;
+      break;
+    case 'video':
+      obj = await buildVideo(content);
+      break;
+    case 'audio':
+      obj = contentMediaUrl(content) ? buildMarker('audio', content.title) : null;
       break;
   }
   if (!obj) return null;
@@ -186,27 +209,6 @@ async function buildGlbModel(content: ArContentRecord): Promise<THREE.Object3D |
   return group;
 }
 
-function buildEmbedMarker(content: ArContentRecord): THREE.Object3D {
-  const group = new THREE.Group();
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.10, 0.13, 48),
-    new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
-  );
-  const inner = new THREE.Mesh(
-    new THREE.CircleGeometry(0.085, 48),
-    new THREE.MeshBasicMaterial({ color: 0x0E0E11, transparent: true, opacity: 0.92 })
-  );
-  inner.position.z = 0.001;
-  const tri = new THREE.Mesh(
-    new THREE.CircleGeometry(0.045, 3),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  tri.position.z = 0.002;
-  tri.rotation.z = -Math.PI / 2;
-  tri.position.x = 0.012;
-  group.add(ring, inner, tri);
-  return group;
-}
 
 // ─── Helpers ─────────────────────────────────────────────────
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

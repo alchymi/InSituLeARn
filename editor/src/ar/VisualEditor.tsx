@@ -599,6 +599,7 @@ function ModeButton({ active, children, ...rest }: { active: boolean; children: 
 }
 
 function disposeObject(obj: THREE.Object3D) {
+  obj.userData.dispose?.(); // e.g. video planes release their <video> element
   obj.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose?.();

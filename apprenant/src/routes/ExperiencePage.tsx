@@ -5,18 +5,9 @@ import { loadProgress, markDiscovered, resetProgress, targetHues } from '../lib/
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
+import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
 
 type Phase = 'loading' | 'error' | 'landing' | 'starting' | 'ar';
-
-/** Only http(s) embeds — a `javascript:` iframe src would run in our origin. */
-function isHttpUrl(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
 
 // Three.js + MindAR engine, loaded on demand (prefetched as soon as the landing screen shows).
 let arEngine: Promise<typeof import('../ar/ArExperience')> | null = null;
@@ -44,7 +35,7 @@ export default function ExperiencePage() {
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [tracking, setTracking] = useState<{ state: TrackingState; label: string }>({ state: 'idle', label: 'Prêt' });
   const [unlockToast, setUnlockToast] = useState<{ id: string; name: string } | null>(null);
-  const [embedModal, setEmbedModal] = useState<{ url: string; title?: string } | null>(null);
+  const [overlay, setOverlay] = useState<ArContentRecord | null>(null);
   const [debugSnap, setDebugSnap] = useState<DebugSnapshot[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -137,9 +128,7 @@ export default function ExperiencePage() {
         },
         onTargetLost: () => { /* no-op for now */ },
         onContentTap: (content) => {
-          if (content.type === 'embed' && content.embedUrl && isHttpUrl(content.embedUrl)) {
-            setEmbedModal({ url: content.embedUrl, title: content.title });
-          }
+          if (hasOverlay(content)) setOverlay(content);
         },
         onDebugSnapshot: debugMode ? (snap) => setDebugSnap(snap) : undefined,
       });
@@ -210,13 +199,7 @@ export default function ExperiencePage() {
           onBack={backToLanding}
         />
       )}
-      {embedModal && (
-        <EmbedModal
-          url={embedModal.url}
-          title={embedModal.title}
-          onClose={() => setEmbedModal(null)}
-        />
-      )}
+      {overlay && <ContentOverlay content={overlay} onClose={() => setOverlay(null)} />}
       {debugMode && (phase === 'ar' || phase === 'starting') && (
         <DebugOverlay snap={debugSnap} />
       )}
@@ -478,50 +461,3 @@ function ArOverlay({
     </div>
   );
 }
-
-// ─── EmbedModal ───────────────────────────────────────────────
-function EmbedModal({ url, title, onClose }: { url: string; title?: string; onClose: () => void }) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col">
-      <header className="flex items-center gap-3 px-4 h-14 border-b border-white/10 shrink-0" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0px)' }}>
-        <button
-          onClick={onClose}
-          className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white active:scale-95"
-          aria-label="Fermer"
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-        <h2 className="text-[14px] font-semibold truncate flex-1">{title || 'Contenu interactif'}</h2>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[12px] text-zinc-400 hover:text-zinc-200 underline-offset-4 hover:underline"
-        >
-          Ouvrir ↗
-        </a>
-      </header>
-      <iframe
-        src={url}
-        className="flex-1 w-full bg-base"
-        title={title || 'Embed'}
-        allow="accelerometer; gyroscope; autoplay; encrypted-media; fullscreen"
-        referrerPolicy="no-referrer"
-        // Third-party content authored by any editor: no top-level navigation, no downloads.
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
-      />
-    </div>
-  );
-}
-

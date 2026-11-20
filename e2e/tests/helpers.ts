@@ -1,12 +1,20 @@
 import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase';
-import { expect } from '@playwright/test';
-import { PB_URL } from './env';
+import { expect, type Page } from '@playwright/test';
+import { EDITOR_URL, PB_URL } from './env';
 
 /** Smallest valid PNG (1×1, transparent) — enough to satisfy the sourceImage mime check. */
 export const PNG_1x1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64'
 );
+
+/** Minimal MP3 (ID3v2 header + one silent MPEG frame header) — detected as audio/mpeg. */
+export const MP3_TINY = Buffer.concat([
+  Buffer.from('ID3'),
+  Buffer.from([0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+  Buffer.from([0xff, 0xfb, 0x90, 0x64]),
+  Buffer.alloc(413),
+]);
 
 export function uid(prefix = '') {
   return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -79,6 +87,15 @@ export async function seedExperience(
   });
 
   return { experience, target, content };
+}
+
+/** Log an API-created editor into the back-office UI. */
+export async function loginEditor(page: Page, user: TestUser) {
+  await page.goto(`${EDITOR_URL}/login`);
+  await page.getByLabel('Email').fill(user.email);
+  await page.getByLabel('Mot de passe').fill(user.password);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.getByRole('heading', { name: 'Mes quêtes' })).toBeVisible();
 }
 
 /** Assert that a PocketBase call is refused by the API rules (400/403/404 depending on the rule). */

@@ -64,4 +64,34 @@ test.describe('apprenant (public WebAR app)', () => {
     expect(out).toContain('data-list="bullet"');
     expect(out).not.toMatch(/onclick|onerror|javascript:|<script|<iframe|<img|style=/i);
   });
+
+  test('video links are turned into embeddable players', async ({ page }) => {
+    test.skip(EXTERNAL, 'imports source modules — only possible against the Vite dev server');
+    await page.goto(APPRENANT_URL);
+    const results = await page.evaluate(async () => {
+      const modulePath = '/src/lib/media.ts';
+      const { parseVideoUrl } = await import(modulePath);
+      const urls = [
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42',
+        'https://youtu.be/dQw4w9WgXcQ',
+        'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+        'https://vimeo.com/76979871',
+        'https://www.dailymotion.com/video/x7tgad0',
+        'https://framatube.org/w/9c9de5e8-0a1e-484a-b099-e80766180a6d',
+        'https://cdn.example.org/clip.mp4?token=1',
+        'https://h5p.example.org/embed/12',
+        'javascript:alert(1)',
+      ];
+      return urls.map((u) => parseVideoUrl(u));
+    });
+    expect(results[0]).toEqual({ kind: 'iframe', provider: 'YouTube', src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0&start=42' });
+    expect(results[1]?.src).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0');
+    expect(results[2]?.src).toContain('/embed/dQw4w9WgXcQ');
+    expect(results[3]).toMatchObject({ provider: 'Vimeo', src: 'https://player.vimeo.com/video/76979871?playsinline=1' });
+    expect(results[4]).toMatchObject({ provider: 'Dailymotion', src: 'https://www.dailymotion.com/embed/video/x7tgad0' });
+    expect(results[5]).toMatchObject({ provider: 'PeerTube', src: 'https://framatube.org/videos/embed/9c9de5e8-0a1e-484a-b099-e80766180a6d' });
+    expect(results[6]).toEqual({ kind: 'file', src: 'https://cdn.example.org/clip.mp4?token=1' });
+    expect(results[7]).toMatchObject({ kind: 'iframe', provider: 'Embed' });
+    expect(results[8]).toBeNull();
+  });
 });

@@ -2,9 +2,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
 import { sanitizeRichHtml } from '../lib/sanitize';
-import { pbFileUrl, type ArContentRecord } from '../lib/pb';
+import { contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
+import { isHttpUrl, parseVideoUrl } from '../lib/media';
+import { buildMarker, buildVideoPlane } from './markers';
 
 const gltfLoader = new GLTFLoader();
+
+const TAPPABLE = new Set<ArContentRecord['type']>(['embed', 'video', 'audio', 'model3d']);
+
+/** Video file → plays on the target. Hosted video (YouTube…) → marker that opens the player. */
+async function buildVideo(content: ArContentRecord): Promise<THREE.Object3D | null> {
+  const src = contentMediaUrl(content);
+  if (!src) return null;
+  const parsed = content.media ? { kind: 'file' as const, src } : parseVideoUrl(src);
+  if (!parsed) return null;
+  if (parsed.kind === 'file') return buildVideoPlane(parsed.src, content.title);
+  return buildMarker('play', content.title);
+}
 
 /**
  * Build a Three.js Object3D for an ar_content record.
@@ -27,10 +41,22 @@ export async function buildArContent(content: ArContentRecord): Promise<THREE.Ob
       obj = await buildGlbModel(content);
       break;
     case 'embed':
-      obj = buildEmbedMarker(content);
+      obj = isHttpUrl(content.embedUrl) ? buildMarker('web', content.title) : null;
+      break;
+    case 'video':
+      obj = await buildVideo(content);
+      break;
+    case 'audio':
+      obj = contentMediaUrl(content) ? buildMarker('audio', content.title) : null;
       break;
   }
   if (!obj) return null;
+
+  // Tappable contents: the tap is resolved through userData.contentId (see ArExperience).
+  if (TAPPABLE.has(content.type)) {
+    obj.userData.contentId = content.id;
+    obj.traverse((o) => { o.userData.contentId = content.id; });
+  }
 
   obj.position.set(content.positionX || 0, content.positionY || 0, content.positionZ || 0);
   obj.rotation.set(
@@ -200,39 +226,6 @@ async function buildGlbModel(content: ArContentRecord): Promise<THREE.Object3D |
   return group;
 }
 
-// ─── Embed marker (tappable) ─────────────────────────────────
-function buildEmbedMarker(content: ArContentRecord): THREE.Object3D {
-  const group = new THREE.Group();
-
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.10, 0.13, 48),
-    new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
-  );
-  const inner = new THREE.Mesh(
-    new THREE.CircleGeometry(0.085, 48),
-    new THREE.MeshBasicMaterial({ color: 0x0E0E11, transparent: true, opacity: 0.92 })
-  );
-  inner.position.z = 0.001;
-
-  // Play triangle
-  const tri = new THREE.Mesh(
-    new THREE.CircleGeometry(0.045, 3),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  tri.position.z = 0.002;
-  tri.rotation.z = -Math.PI / 2;
-  tri.position.x = 0.012;
-
-  group.add(ring, inner, tri);
-
-  // Mark group + children for raycasting hit
-  group.userData.contentId = content.id;
-  group.traverse((o) => {
-    o.userData.contentId = content.id;
-  });
-
-  return group;
-}
 
 // ─── Helpers ─────────────────────────────────────────────────
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

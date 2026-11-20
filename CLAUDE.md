@@ -21,7 +21,7 @@ docker-compose.yml   Orchestration ; profil `prod` pour les deux fronts
 MiseEnProd.md        Procédure de déploiement home lab (Cloudflare Tunnel) — la suivre pas à pas pour déployer
 ```
 
-`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
+`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/lib/media.ts`, `src/ar/markers.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
 
 Les versions de dépendances sont **épinglées exactement** (pas de `^`). Après une modif manuelle de `package.json`, relancer `pnpm install` pour resynchroniser le lockfile — sinon `pnpm install --frozen-lockfile` échoue dans le build Docker.
 
@@ -87,7 +87,11 @@ Hiérarchie **réelle, plus plate que le PRD** : `users → experiences → targ
 Points clés :
 - `experiences.slug` (unique, `^[a-z0-9][a-z0-9-]*$`) = identifiant public dans `/e/:slug`.
 - `experiences.compiledTargets` = le `.mind` mergé runtime (voir ci-dessus).
-- `ar_contents.type` ∈ `text | image | model3d | embed | info`. Le type `info` a **remplacé `h5p`** (migration `1700000002`) : il stocke du HTML riche (Quill) dans `body`, rendu en carte AR. Tout H5P est abandonné.
+- `ar_contents.type` ∈ `text | image | model3d | embed | info | video | audio`. Le type `info` a **remplacé `h5p`** (migration `1700000002`) : il stocke du HTML riche (Quill) dans `body`, rendu en carte AR. Tout H5P est abandonné.
+  - `embed` = **iframe** (n'importe quelle page web, libellé « Iframe » dans l'UI ; valeur stockée inchangée).
+  - `video` / `audio` (migration `1700000004`) : source = fichier uploadé dans `media` **ou** lien dans `embedUrl` (jamais les deux — le formulaire vide l'autre). Liens vidéo normalisés par `parseVideoUrl` (`src/lib/media.ts`, dupliqué) : YouTube → `youtube-nocookie`, Vimeo, Dailymotion, PeerTube, fichier direct.
+  - Rendu AR : `video` fichier = texture vidéo sur la cible (tap = lecture/pause, pause auto quand la cible est perdue) ; `video` lien, `audio`, `embed` = marqueurs tappables (`src/ar/markers.ts`, dupliqué) ; `model3d` tappable → visionneuse GLB (`src/ar/GlbViewer.tsx`, chargée en lazy). Les overlays (iframe, lecteur, barre audio, visionneuse) sont dans `apprenant/src/ui/MediaOverlays.tsx`.
+  - Un objet AR peut porter `userData.onTap` (géré par l'objet lui-même), `userData.onHide` (cible perdue) et `userData.dispose` (arrêt) — `ArExperience` les appelle.
 - `ar_contents` porte la transfo 3D (`position/rotation/scale` XYZ — rotations en **degrés** en base, converties en radians au build) et `actionType` (`none | open_modal | open_url | next_step`).
 
 **Règles d'accès** : pas de modèle de rôles `admin/editor/viewer` appliqué. L'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants). Le **self-register est ouvert**. Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). Le champ `users.role` existe mais n'est pas utilisé pour l'autorisation, et ne peut pas être posé via l'API publique.

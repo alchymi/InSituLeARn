@@ -1,5 +1,6 @@
 import PocketBase, { type RecordModel } from 'pocketbase';
 import { getConfig } from './config';
+import { isHttpUrl } from './media';
 
 const url = getConfig('POCKETBASE_URL', '');
 
@@ -8,6 +9,12 @@ export const pb = new PocketBase(url || undefined);
 export function pbFileUrl(record: RecordModel, fileName: string, queryParams?: Record<string, string>) {
   if (!fileName) return '';
   return pb.files.getUrl(record, fileName, queryParams);
+}
+
+/** URL of the uploaded media file, else the external link (video / audio contents). */
+export function contentMediaUrl(content: ArContentRecord): string | null {
+  if (content.media) return pbFileUrl(content, content.media);
+  return isHttpUrl(content.embedUrl) ? content.embedUrl : null;
 }
 
 export type ExperienceStatus = 'draft' | 'published' | 'archived';
@@ -37,7 +44,7 @@ export interface TargetRecord extends RecordModel {
   isActive: boolean;
 }
 
-export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info';
+export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio';
 
 export interface ArContentRecord extends RecordModel {
   experience: string;
