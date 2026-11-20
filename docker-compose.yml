@@ -7,7 +7,7 @@ services:
     build:
       context: ./server/pocketbase
       args:
-        PB_VERSION: 0.22.21
+        PB_VERSION: 0.22.57
     container_name: insitu-pocketbase
     restart: unless-stopped
     ports:

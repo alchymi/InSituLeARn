@@ -11,7 +11,7 @@ Le POC initial est implémenté. La **source de vérité produit** reste [PRD_In
 ## Structure du repo (monorepo, 3 apps + PB)
 
 ```
-server/pocketbase/   PocketBase 0.22.21 (Go) — Dockerfile + pb_migrations/ (JS) + pb_data/ (volume, gitignoré)
+server/pocketbase/   PocketBase 0.22.57 (Go) — Dockerfile + pb_migrations/ (JS) + pb_data/ (volume, gitignoré)
 editor/              Back-office éditeur — React, port dev 5174 (HTTP)
 apprenant/           App WebAR publique — React + Three.js + MindAR, port dev 8443 (HTTPS auto)
 phase0/              Prototype tracking nu (vanilla TS, sans React) — gardé pour référence, pas déployé
@@ -48,7 +48,7 @@ pnpm exec playwright test -g "quest"   # un test par son titre
 docker compose --profile prod up -d --build
 ```
 
-**Harness e2e** : Playwright démarre lui-même un PocketBase **isolé** (binaire officiel 0.22.21 téléchargé dans `e2e/.pb/`, base vidée à chaque run, vraies migrations de `server/pocketbase/pb_migrations`) sur `:8099`, l'éditeur sur `:5184` et l'apprenant sur `:8453` — ports décalés pour ne pas gêner une stack de dev. Pour viser une stack déjà lancée (ex. images Docker de prod) : `E2E_PB_URL=… E2E_EDITOR_URL=… E2E_APPRENANT_URL=… pnpm test` — **jamais contre une base contenant de vraies données** (les tests créent des comptes et des quêtes). Toute nouvelle règle d'accès doit avoir son test dans `e2e/tests/rules.spec.ts`, vérifié rouge sans la règle.
+**Harness e2e** : Playwright démarre lui-même un PocketBase **isolé** (binaire officiel 0.22.57 téléchargé dans `e2e/.pb/`, base vidée à chaque run, vraies migrations de `server/pocketbase/pb_migrations`) sur `:8099`, l'éditeur sur `:5184` et l'apprenant sur `:8453` — ports décalés pour ne pas gêner une stack de dev. Pour viser une stack déjà lancée (ex. images Docker de prod) : `E2E_PB_URL=… E2E_EDITOR_URL=… E2E_APPRENANT_URL=… pnpm test` — **jamais contre une base contenant de vraies données** (les tests créent des comptes et des quêtes). Toute nouvelle règle d'accès doit avoir son test dans `e2e/tests/rules.spec.ts`, vérifié rouge sans la règle.
 
 **Bundles** : les routes sont chargées en `React.lazy` et le compilateur MindAR (`editor/src/lib/compile.ts`) comme le moteur AR (`ArExperience`, préchargé dès l'écran d'accueil d'une quête) en `import()` dynamique. Ne pas réintroduire d'import statique de `three`, `mind-ar`, `quill` ou `html2canvas` depuis `App.tsx` ou une route légère — le test « login page does not pull the 3D / AR bundles » le détecte.
 
@@ -126,4 +126,4 @@ Voir [MiseEnProd.md](MiseEnProd.md) (procédure home lab via Cloudflare Tunnel, 
 
 ## Périmètre
 
-`PocketBase 0.22.21` est **figé** — ne pas mettre à jour sans validation. La stack doit rester open source / self-hostable (pas de SaaS propriétaire). Pour le hors-MVP (multi-temps-réel, géoloc, SLAM, occlusion, app native, SCORM/xAPI, LMS, stats avancées), voir PRD section 4 — ne pas implémenter sauf demande explicite.
+PocketBase reste sur la **ligne 0.22.x** (maintenue en parallèle de la 0.40 : correctifs de sécurité backportés). Une montée de **patch** 0.22.x est autorisée si `e2e/` passe — penser à vérifier les CVE (`curl -X POST https://api.osv.dev/v1/query -d '{"package":{"name":"github.com/pocketbase/pocketbase","ecosystem":"Go"},"version":"<v>"}'`). Passer en ≥ 0.23 = **réécriture de toutes les migrations** (API JSVM `Dao` supprimée, `@request.data` → `@request.body`, admins → `_superusers`) : ne pas le faire sans validation explicite. La stack doit rester open source / self-hostable (pas de SaaS propriétaire). Pour le hors-MVP (multi-temps-réel, géoloc, SLAM, occlusion, app native, SCORM/xAPI, LMS, stats avancées), voir PRD section 4 — ne pas implémenter sauf demande explicite.

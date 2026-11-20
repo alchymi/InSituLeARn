@@ -112,7 +112,7 @@ export default function AuthPage() {
         </form>
 
         <p className="mt-6 text-center text-[11px] text-zinc-500">
-          POC v0.1 · self-register libre · PocketBase 0.22.21
+          POC v0.1 · self-register libre · PocketBase 0.22.57
         </p>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 Plateforme WebAR de formation **en situation réelle**. Un éditeur place des images cibles dans un lieu physique, attache du contenu pédagogique (texte, carte info riche, image, modèle 3D GLB, embed externe), et partage un lien. N'importe qui scanne l'image avec son téléphone, sans installation, et voit le contenu superposé en réalité augmentée.
 
-Stack open source, self-hosted : **Vite + React + TypeScript + Tailwind + Three.js + MindAR** côté front, **PocketBase 0.22.21** + SQLite côté back, **Docker Compose** pour le déploiement.
+Stack open source, self-hosted : **Vite + React + TypeScript + Tailwind + Three.js + MindAR** côté front, **PocketBase 0.22.57** + SQLite côté back, **Docker Compose** pour le déploiement.
 
 ---
 
@@ -47,7 +47,7 @@ Pour tester depuis un téléphone sur le même Wi-Fi, l'app apprenant est aussi 
 
 ## Tests
 
-Suite Playwright dans `e2e/` : parcours éditeur (inscription → création de quête), app apprenant (accueil, quête publiée, slug inconnu, sanitization HTML) et **règles d'accès PocketBase** (un compte ne peut pas injecter de contenu dans l'expérience d'un autre, rôles non auto-attribuables…). Pas besoin de Docker : le harness télécharge PocketBase 0.22.21, démarre une base vierge avec les vraies migrations et lance les deux fronts sur des ports dédiés.
+Suite Playwright dans `e2e/` : parcours éditeur (inscription → création de quête), app apprenant (accueil, quête publiée, slug inconnu, sanitization HTML) et **règles d'accès PocketBase** (un compte ne peut pas injecter de contenu dans l'expérience d'un autre, rôles non auto-attribuables…). Pas besoin de Docker : le harness télécharge PocketBase 0.22.57, démarre une base vierge avec les vraies migrations et lance les deux fronts sur des ports dédiés.
 
 ```bash
 cd e2e
@@ -104,7 +104,7 @@ tar -czf insitu-backup-$(date +%Y-%m-%d).tar.gz ./server/pocketbase/pb_data ./se
 | Édition de texte | Quill 2 (cartes info riches) |
 | State | Zustand, TanStack Query |
 | Forms | React Hook Form + Zod |
-| Backend | PocketBase 0.22.21 (Go), SQLite |
+| Backend | PocketBase 0.22.57 (Go), SQLite |
 | Sécurité HTML | DOMPurify (cartes info riches) |
 | Tests | Playwright (e2e + règles d'API) |
 | Container | Docker, Docker Compose, nginx-alpine pour les fronts |

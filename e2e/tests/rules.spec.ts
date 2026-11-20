@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { anonClient, expectRejected, newUser, seedExperience, uid, type Seeded, type TestUser } from './helpers';
 
 /**
- * API rules — run against a real PocketBase 0.22.21 with the repo's migrations.
+ * API rules — run against a real PocketBase 0.22.57 with the repo's migrations.
  * "alice" is a legitimate author with a published experience; "mallory" is any
  * self-registered account trying to tamper with it.
  */

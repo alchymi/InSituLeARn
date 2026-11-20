@@ -1,6 +1,6 @@
 FROM alpine:3.19
 
-ARG PB_VERSION=0.22.21
+ARG PB_VERSION=0.22.57
 
 RUN apk add --no-cache \
     unzip \

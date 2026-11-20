@@ -16,7 +16,7 @@ import { pipeline } from 'node:stream/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PB_VERSION = process.env.PB_VERSION || '0.22.21';
+const PB_VERSION = process.env.PB_VERSION || '0.22.57';
 const PORT = process.env.PB_TEST_PORT || '8099';
 
 const here = dirname(fileURLToPath(import.meta.url));
