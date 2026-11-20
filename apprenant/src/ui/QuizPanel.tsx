@@ -108,7 +108,7 @@ export function QuizPanel({ spotId, slug, onResult }: { spotId: string; slug: st
                             on ? 'border-blue-400 bg-blue-500/20 text-white' : 'border-white/10 bg-white/[0.03] text-zinc-200'
                           }`}>
                     <span className={`w-5 h-5 shrink-0 border-2 flex items-center justify-center ${q.multiple ? 'rounded-md' : 'rounded-full'} ${on ? 'border-blue-400 bg-blue-500' : 'border-white/30'}`}>
-                      {on && <svg viewBox="0 0 24 24" className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeWidth="4"><polyline points="20 6 9 17 4 12" /></svg>}
+                      {on && <svg viewBox="0 0 24 24" className="w-3 h-3 text-accent-fg" fill="none" stroke="currentColor" strokeWidth="4"><polyline points="20 6 9 17 4 12" /></svg>}
                     </span>
                     {c.text}
                   </button>
@@ -157,7 +157,7 @@ export function QuizPanel({ spotId, slug, onResult }: { spotId: string; slug: st
                 const r = results.find((x) => x.questionId === q.id);
                 const correctTexts = q.choices.filter((c) => r?.correctChoiceIds.includes(c.id)).map((c) => c.text);
                 return (
-                  <li key={q.id} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                  <li key={q.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                     <p className="text-[13px] text-white flex gap-2">
                       <span className={r?.correct ? 'text-emerald-400' : 'text-red-400'} aria-label={r?.correct ? 'juste' : 'faux'}>{r?.correct ? '✓' : '✗'}</span>
                       {q.text}

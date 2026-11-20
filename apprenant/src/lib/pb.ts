@@ -32,6 +32,11 @@ export interface ExperienceRecord extends RecordModel {
   compiledTargets?: string;
   /** Target ids in the order they were compiled into compiledTargets (anchor index). */
   compiledTargetIds?: string[] | null;
+  /** Learner-side template id (lib/themes.ts) + branding. */
+  theme?: string;
+  brandColor?: string;
+  brandName?: string;
+  logo?: string;
   createdBy: string;
 }
 

@@ -3,6 +3,7 @@ import {
   anonClient, expectRejected, MP3_TINY, newLearner, newUser, pbAdmin, seedExperience, setSignupMode, uid,
   type Seeded, type TestLearner, type TestUser,
 } from './helpers';
+import { EXTERNAL } from './env';
 
 /**
  * API rules — run against a real PocketBase 0.22.57 with the repo's migrations.
@@ -129,6 +130,7 @@ test.describe('PocketBase API rules', () => {
   });
 
   test.describe('super admins', () => {
+    test.skip(EXTERNAL, 'needs the PocketBase dashboard admin and INSITU_SUPERADMINS of the e2e harness');
     test('INSITU_SUPERADMINS promotes a listed email only once it is verified', async () => {
       const boss = anonClient();
       const password = 'boss-password-123';
@@ -166,6 +168,7 @@ test.describe('PocketBase API rules', () => {
   });
 
   test.describe('editor sign-up policy', () => {
+    test.skip(EXTERNAL, 'needs the PocketBase dashboard admin and INSITU_SUPERADMINS of the e2e harness');
     test.afterAll(async () => { await setSignupMode('open'); });
 
     test('open (default): anyone may register; the policy is public', async () => {
@@ -340,6 +343,18 @@ test.describe('PocketBase API rules', () => {
       await expectRejected(mallory.pb.collection('quizzes').create({
         experience: malloryExp.experience.id, target: aliceExp.target.id, questions: QUESTIONS, isActive: true,
       }));
+    });
+  });
+
+  test.describe('quest branding', () => {
+    test('template id and brand colour are validated', async () => {
+      const ok = await alice.pb.collection('experiences').update(aliceExp.experience.id, { theme: 'atelier', brandColor: '#E11D48', brandName: 'Atelier Nord' });
+      expect(ok).toMatchObject({ theme: 'atelier', brandColor: '#E11D48', brandName: 'Atelier Nord' });
+      await expectRejected(alice.pb.collection('experiences').update(aliceExp.experience.id, { brandColor: 'red' }));
+      await expectRejected(alice.pb.collection('experiences').update(aliceExp.experience.id, { brandColor: '#E11D48;background:url(x)' }));
+      await expectRejected(alice.pb.collection('experiences').update(aliceExp.experience.id, { theme: '../../etc' }));
+      const reset = await alice.pb.collection('experiences').update(aliceExp.experience.id, { theme: '', brandColor: '', brandName: '' });
+      expect(reset.brandColor).toBe('');
     });
   });
 

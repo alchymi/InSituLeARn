@@ -21,7 +21,7 @@ docker-compose.yml   Orchestration ; profil `prod` pour les deux fronts
 MiseEnProd.md        Procédure de déploiement home lab (Cloudflare Tunnel) — la suivre pas à pas pour déployer
 ```
 
-`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/lib/media.ts`, `src/lib/spots.ts`, `src/ar/markers.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
+`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/lib/media.ts`, `src/lib/spots.ts`, `src/lib/themes.ts`, `src/ar/markers.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
 
 Les versions de dépendances sont **épinglées exactement** (pas de `^`). Après une modif manuelle de `package.json`, relancer `pnpm install` pour resynchroniser le lockfile — sinon `pnpm install --frozen-lockfile` échoue dans le build Docker.
 
@@ -104,6 +104,15 @@ Un quiz par spot (`quizzes`, migration `1700000007`), proposé en bas de la fich
 - `quiz_attempts` : `createRule`/`updateRule` = `null` — **seule la route** crée les tentatives (score infalsifiable). Lisibles par l'apprenant et l'auteur. `learner_progress` porte `learnerCode`/`learnerName`, et la règle impose `learnerCode = @request.auth.username`.
 - Page **Résultats** de l'éditeur (`/quests/:id/results`) : apprenants (code de carte, aucune donnée perso), spots découverts, meilleur score par quiz, taux de réussite par question, exports CSV (`;` + BOM pour Excel FR).
 - **Hooks JSVM 0.22** : chaque handler s'exécute dans un contexte isolé → les helpers partagés se chargent **dans** le handler via ``require(`${__hooks}/lib/quiz.js`)`` (fichiers sans suffixe `.pb.js` = non chargés comme hooks). Lire un champ json : `JSON.parse(record.getString("champ"))`. Les hooks sont copiés dans l'image Docker **et** montés par docker-compose (`--hooksDir=/pb/pb_hooks`), et chargés par le harness e2e.
+
+## Modèles (thèmes) et identité visuelle côté apprenant
+
+- Modèles **définis dans le code** : `THEMES` dans `src/lib/themes.ts` (dupliqué éditeur ↔ apprenant). Ajouter un modèle = ajouter une entrée, **sans migration** (`experiences.theme` est un texte libre ; id inconnu → modèle par défaut `nuit`). Par quête aussi : `brandColor` (`#RRGGBB`, remplace l'accent), `brandName`, `logo` (migration `1700000009`). Choix + aperçu téléphone dans l'éditeur (`editor/src/ui/AppearanceCard.tsx`).
+- Dans l'apprenant, les couleurs Tailwind utilisées par l'UI (`base`, `surface`, `white`, `zinc-100…700`, `blue-300…600`, `accent`) **pointent vers des variables CSS** (`tailwind.config.js`, valeurs par défaut dans `src/index.css`) : la page de quête pose les variables du modèle sur sa racine et tous les composants suivent. Conséquences :
+  - `text-white` / `zinc` = « couleur de texte du thème » (sombre en thème clair) ; texte sur un aplat d'accent → `text-accent-fg` (blanc ou quasi-noir selon le contraste, `readableOn`).
+  - Tout ce qui est dessiné **sur la caméra, une photo ou un overlay noir** doit porter la classe `theme-dark` (barre AR, toasts, tuiles avec photo, overlays média), sinon le texte devient sombre en thème clair.
+  - Une couleur déclarée sur un ancêtre est résolue sur cet ancêtre : un conteneur thémé doit **re-déclarer** sa couleur de texte (la racine de quête a `text-zinc-100`). Le test « template and branding » vérifie les couleurs calculées (fond, titre, bouton, légende de tuile).
+- La page `/carte` et l'accueil restent sur le thème par défaut. Les cartes info rendues **dans** l'AR (`.ar-info-card`) restent sombres (elles flottent sur la caméra).
 
 ## Pipeline de compilation `.mind` (≠ PRD)
 

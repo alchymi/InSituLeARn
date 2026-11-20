@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme variables ("r g b" triplets) — defaults = "nuit" (src/lib/themes.ts).
+   A quest's template overrides them on the page root; .theme-dark restores the dark
+   palette (text / neutrals) for UI drawn over the camera or media, whatever the theme.
+   ⚠ A colour declared on an ancestor is resolved there: a themed scope must re-declare its
+   text colour (the quest root does `text-zinc-100`, .theme-dark does it below). */
+:root, .theme-dark {
+  --t-fg: 255 255 255;
+  --t-fg-2: 212 212 216;
+  --t-muted: 161 161 170;
+  --t-muted-2: 113 113 122;
+  --t-muted-3: 82 82 91;
+}
+.theme-dark { color: rgb(var(--t-fg)); }
+:root {
+  --t-bg: 9 9 11;
+  --t-surface: 17 17 20;
+  --t-elevated: 24 24 27;
+  --t-accent: 59 130 246;
+  --t-accent-soft: 96 165 250;
+  --t-accent-strong: 37 99 235;
+  --t-accent-fg: 255 255 255;
+  --t-font: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
 @layer base {
   html, body, #root { height: 100%; }
   body {
@@ -114,15 +138,15 @@
 }
 
 /* ─── Rich HTML in the 2D spot sheet ─────────────────────────────────── */
-.spot-rich { font-size: 15px; line-height: 1.6; color: #d4d4d8; }
-.spot-rich h1, .spot-rich h2 { font-size: 19px; font-weight: 600; color: #fafafa; letter-spacing: -0.015em; margin: 18px 0 8px; }
-.spot-rich h3 { font-size: 16px; font-weight: 600; color: #fafafa; margin: 14px 0 6px; }
+.spot-rich { font-size: 15px; line-height: 1.6; color: rgb(var(--t-fg-2)); }
+.spot-rich h1, .spot-rich h2 { font-size: 19px; font-weight: 600; color: rgb(var(--t-fg)); letter-spacing: -0.015em; margin: 18px 0 8px; }
+.spot-rich h3 { font-size: 16px; font-weight: 600; color: rgb(var(--t-fg)); margin: 14px 0 6px; }
 .spot-rich p { margin: 0 0 10px; }
-.spot-rich strong, .spot-rich b { color: #fafafa; font-weight: 600; }
+.spot-rich strong, .spot-rich b { color: rgb(var(--t-fg)); font-weight: 600; }
 .spot-rich ul, .spot-rich ol { padding-left: 22px; margin: 6px 0 12px; }
 .spot-rich ul { list-style: disc; }
 .spot-rich ol { list-style: decimal; }
 .spot-rich li[data-list="bullet"] { list-style-type: disc; } /* Quill 2 renders bullets as <ol><li data-list="bullet"> */
 .spot-rich li { margin: 4px 0; }
 .spot-rich li .ql-ui { display: none; }
-.spot-rich a { color: #60a5fa; text-decoration: underline; text-underline-offset: 2px; }
+.spot-rich a { color: rgb(var(--t-accent-soft)); text-decoration: underline; text-underline-offset: 2px; }

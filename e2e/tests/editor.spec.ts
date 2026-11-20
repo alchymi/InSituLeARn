@@ -152,6 +152,29 @@ test.describe('editor (back-office)', () => {
     expect((await download).suggestedFilename()).toMatch(/tentatives\.csv$/);
   });
 
+  test('choose a learner template and brand colour with live preview', async ({ page }) => {
+    const user = await newUser('brand-editor');
+    const { experience } = await seedQrQuest(user, { published: false, title: 'Quête marquée' });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${experience.id}`);
+
+    const card = page.getByTestId('appearance-card');
+    const preview = card.getByTestId('theme-preview');
+    await expect(preview).toHaveAttribute('data-accent', '#3B82F6'); // default "Nuit"
+
+    await card.getByRole('radio', { name: 'Atelier' }).click();
+    await expect(preview).toHaveAttribute('data-accent', '#F59E0B');
+    await card.getByLabel('Couleur de marque').fill('#E11D48');
+    await expect(preview).toHaveAttribute('data-accent', '#E11D48');
+    await card.getByLabel('Nom de l\'organisation').fill('Atelier Formation Nord');
+    await card.getByLabel('Nom de l\'organisation').blur();
+
+    await expect.poll(async () => {
+      const q = await user.pb.collection('experiences').getOne(experience.id);
+      return [q.theme, q.brandColor, q.brandName];
+    }).toEqual(['atelier', '#E11D48', 'Atelier Formation Nord']);
+  });
+
   test('login page does not pull the 3D / AR bundles', async ({ page }) => {
     const heavy: string[] = [];
     page.on('request', (req) => {

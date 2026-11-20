@@ -10,7 +10,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', loading, className = '', children, disabled, ...rest }, ref) => {
     const variants: Record<Variant, string> = {
-      primary: 'bg-blue-500 hover:bg-blue-600 text-white shadow-cta',
+      primary: 'bg-blue-500 hover:bg-blue-600 text-accent-fg shadow-cta',
       secondary: 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-100 border border-white/10',
       ghost: 'bg-transparent hover:bg-white/[0.06] text-zinc-300',
     };
@@ -43,7 +43,7 @@ export function Spinner({ className = '' }: SpinnerProps) {
 export function IconButton({ children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-95 ${className}`}
+      className={`theme-dark w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-95 ${className}`}
       {...rest}
     >
       {children}

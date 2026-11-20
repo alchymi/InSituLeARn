@@ -9,6 +9,7 @@ import { pullProgress, pushProgress, resetServerProgress } from '../lib/progress
 import { LearnerChip } from '../ui/LearnerChip';
 import { QuizPanel } from '../ui/QuizPanel';
 import { fetchQuestQuizzes } from '../lib/quiz';
+import { resolveTheme, type ResolvedTheme } from '../lib/themes';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
@@ -78,6 +79,8 @@ export default function ExperiencePage() {
     [data]
   );
   const canRunAr = !!data?.experience.compiledTargets && imageSpots.some(Boolean);
+  const theme = useMemo(() => resolveTheme(data?.experience.theme, data?.experience.brandColor), [data]);
+  useThemeChrome(theme, data?.experience.title);
 
   const showToast = useCallback((t: Toast, ms = 2600) => {
     window.clearTimeout(toastTimer.current);
@@ -293,7 +296,8 @@ export default function ExperiencePage() {
 
   // ─── Render by phase ────────────────────────────────────────
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden bg-base text-zinc-100 font-sans" style={theme.vars as React.CSSProperties}
+         data-theme={theme.def.id} data-testid="quest-root">
       {/* AR canvas mount point — kept mounted across phases, transparent until AR runs */}
       <div ref={containerRef} className={`ar-container ${cameraOn && scanMode === 'ar' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
 
@@ -362,15 +366,38 @@ export default function ExperiencePage() {
   );
 }
 
+/** Page title, browser chrome colour and web font of the quest's template. */
+function useThemeChrome(theme: ResolvedTheme, title?: string) {
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const previous = meta?.content;
+    if (meta) meta.content = `rgb(${theme.vars['--t-bg']})`;
+    const previousTitle = document.title;
+    if (title) document.title = title;
+    if (theme.def.font === 'Nunito' && !document.getElementById('font-nunito')) {
+      const link = document.createElement('link');
+      link.id = 'font-nunito';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap';
+      document.head.appendChild(link);
+    }
+    return () => {
+      if (meta && previous) meta.content = previous;
+      document.title = previousTitle;
+    };
+  }, [theme, title]);
+}
+
 function ToastView({ toast, onAction }: { toast: Toast; onAction: (to: string) => void }) {
+  // Always dark: the toast may sit over the camera feed, whatever the quest's theme.
   const tones = {
-    success: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400',
-    info: 'bg-blue-500/15 border-blue-500/30 text-blue-300',
-    warn: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+    success: 'bg-emerald-950/85 border-emerald-500/40 text-emerald-300',
+    info: 'bg-slate-950/85 border-blue-500/40 text-blue-300',
+    warn: 'bg-amber-950/85 border-amber-500/40 text-amber-300',
   };
   return (
     <div role="status" data-testid="toast"
-         className={`absolute top-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,360px)] px-4 py-3 rounded-2xl backdrop-blur-md border animate-unlock ${tones[toast.tone]}`}>
+         className={`theme-dark absolute top-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,360px)] px-4 py-3 rounded-2xl backdrop-blur-md border animate-unlock ${tones[toast.tone]}`}>
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-[10px] uppercase tracking-wider font-medium">{toast.title}</p>
@@ -389,7 +416,7 @@ function ToastView({ toast, onAction }: { toast: Toast; onAction: (to: string) =
 
 function DebugOverlay({ snap }: { snap: DebugSnapshot[] }) {
   return (
-    <div className="absolute top-20 left-2 right-2 z-50 pointer-events-none">
+    <div className="theme-dark absolute top-20 left-2 right-2 z-50 pointer-events-none">
       <div className="rounded-lg bg-black/85 border border-white/15 backdrop-blur-md p-2 font-mono text-[10px] leading-tight max-h-[40vh] overflow-y-auto pointer-events-auto">
         <div className="text-zinc-400 mb-1 uppercase tracking-wider">debug · {snap.length} target{snap.length > 1 ? 's' : ''}</div>
         {snap.map((s, i) => (
@@ -464,9 +491,18 @@ function LandingView({
   const quizPassed = Object.keys(quizSpots).filter((id) => quizResults[id]?.passed).length;
 
   return (
-    <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgba(59,130,246,0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), #09090B' }}>
+    <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgb(var(--t-accent) / 0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), rgb(var(--t-bg))' }}>
       <header className="pt-12 px-6 pb-4 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)' }}>
-        <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium px-2.5 h-6 inline-flex items-center rounded-full border border-white/10 bg-white/[0.04]">In Situ AR</span>
+        {experience.logo || experience.brandName ? (
+          <div className="flex items-center gap-2 min-w-0" data-testid="quest-brand">
+            {experience.logo && (
+              <img src={pbFileUrl(experience, experience.logo)} alt={experience.brandName || 'Logo'} className="h-8 max-w-[120px] object-contain" />
+            )}
+            {experience.brandName && <span className="text-[13px] font-semibold text-zinc-200 truncate">{experience.brandName}</span>}
+          </div>
+        ) : (
+          <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium px-2.5 h-6 inline-flex items-center rounded-full border border-white/10 bg-white/[0.04]">In Situ AR</span>
+        )}
         <div className="flex items-center gap-3">
           {count > 0 && (
             <button
@@ -551,7 +587,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz }: {
       <button
         onClick={onOpen}
         aria-label={`Ouvrir la fiche ${target.name}`}
-        className="relative aspect-square rounded-2xl overflow-hidden text-left shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.10),0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.35)] animate-unlock active:scale-[0.97] transition-transform"
+        className="theme-dark relative aspect-square rounded-2xl overflow-hidden text-left shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.10),0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.35)] animate-unlock active:scale-[0.97] transition-transform"
       >
         {thumb ? (
           <img src={thumb} alt={target.name} className="absolute inset-0 w-full h-full object-cover" />
@@ -586,7 +622,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz }: {
   const h = targetHues(target.id);
   return (
     <div
-      className="relative aspect-square rounded-2xl slot-locked"
+      className="theme-dark relative aspect-square rounded-2xl slot-locked"
       style={{ ['--h1' as string]: h.h1, ['--h2' as string]: h.h2, ['--h3' as string]: h.h3, ['--rot' as string]: `${h.rot}deg` }}
       aria-label={isQr ? 'Spot QR à découvrir' : 'Spot AR à découvrir'}
     >
@@ -639,7 +675,7 @@ function ArOverlay({
     'bg-zinc-400';
 
   return (
-    <div className="absolute inset-0 z-20 pointer-events-none">
+    <div className="theme-dark absolute inset-0 z-20 pointer-events-none">
       {/* Top bar */}
       <div className="absolute top-0 left-0 right-0 px-5 z-30 pointer-events-auto" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)' }}>
         <div className="flex items-center justify-between">

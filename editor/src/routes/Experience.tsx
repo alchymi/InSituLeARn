@@ -6,6 +6,7 @@ import { compileMergedMindTargets, fetchImage, readFileAsDataUrl } from '../lib/
 import { getConfig } from '../lib/config';
 import { questUrl, spotKind, spotUrl } from '../lib/spots';
 import { QrCode } from '../ui/QrCode';
+import { AppearanceCard } from '../ui/AppearanceCard';
 import type { ExperienceRecord, ExperienceStatus, TargetRecord } from '../types';
 import { Badge, Button, Card, EmptyState, Input, Label, Select, Spinner } from '../ui';
 
@@ -275,6 +276,8 @@ export default function ExperiencePage() {
             </div>
           </div>
         </Card>
+
+        <AppearanceCard key={quest.id} quest={quest} />
 
         {/* Spots */}
         <section>

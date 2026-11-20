@@ -162,6 +162,40 @@ test.describe('apprenant (public WebAR app)', () => {
     expect(attempts[0].learnerCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
   });
 
+  test('the quest template and branding restyle the learner screens', async ({ page }) => {
+    const author = await newUser('brand-author');
+    const light = await seedQrQuest(author, {
+      title: 'Quête claire',
+      experience: { theme: 'clair', brandColor: '#E11D48', brandName: 'Atelier Formation Nord' },
+    });
+    // Discover the spot (via its QR link) so its tile shows on the landing screen
+    await page.goto(`${APPRENANT_URL}/s/${light.spot.id}`);
+    await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
+    const root = page.getByTestId('quest-root');
+    await expect(root).toHaveAttribute('data-theme', 'clair');
+    await expect(page.getByTestId('quest-brand')).toContainText('Atelier Formation Nord');
+    // Light background, dark title, brand-coloured CTA with readable (white) text
+    await expect(root).toHaveCSS('background-color', 'rgb(248, 250, 252)');
+    await expect(page.getByRole('heading', { name: 'Quête claire' })).toHaveCSS('color', 'rgb(15, 23, 42)');
+    const cta = page.getByRole('button', { name: 'Scanner' });
+    await expect(cta).toHaveCSS('background-color', 'rgb(225, 29, 72)');
+    await expect(cta).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(page).toHaveTitle('Quête claire');
+    // Text drawn over a photo / dark gradient keeps the dark palette (.theme-dark) even in a light theme
+    await expect(page.getByRole('button', { name: 'Ouvrir la fiche Spot QR' }).getByText('Spot QR')).toHaveCSS('color', 'rgb(255, 255, 255)');
+
+    // "Atelier": safety-yellow accent → dark text on the button for contrast
+    const amber = await seedQrQuest(author, { title: 'Quête atelier', experience: { theme: 'atelier' } });
+    await page.goto(`${APPRENANT_URL}/e/${amber.experience.slug}`);
+    await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('background-color', 'rgb(245, 158, 11)');
+    await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('color', 'rgb(11, 11, 15)');
+
+    // Unknown template id → default theme, no crash
+    const unknown = await seedQrQuest(author, { title: 'Quête future', experience: { theme: 'pas-encore-livre' } });
+    await page.goto(`${APPRENANT_URL}/e/${unknown.experience.slug}`);
+    await expect(page.getByTestId('quest-root')).toHaveAttribute('data-theme', 'nuit');
+  });
+
   test('a card can be typed in by hand', async ({ page }) => {
     const learner = await newLearner();
     await page.goto(`${APPRENANT_URL}/carte`);

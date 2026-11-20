@@ -39,7 +39,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
     const src = contentMediaUrl(content);
     if (!src) return null;
     return (
-      <div className="fixed left-3 right-3 z-50 rounded-2xl bg-black/85 backdrop-blur-md border border-white/10 p-3 animate-unlock"
+      <div className="theme-dark fixed left-3 right-3 z-50 rounded-2xl bg-black/85 backdrop-blur-md border border-white/10 p-3 animate-unlock"
            style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || 'Audio'}>
         <div className="flex items-center gap-3 mb-2">
           <span className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-300 shrink-0">
@@ -89,7 +89,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
   if (!body) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col" role="dialog" aria-label={title || 'Contenu'}>
+    <div className="theme-dark fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col" role="dialog" aria-label={title || 'Contenu'}>
       <header className="flex items-center gap-3 px-4 h-14 border-b border-white/10 shrink-0" style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}>
         <CloseButton onClose={onClose} />
         <h2 className="text-[14px] font-semibold truncate flex-1 text-white">{title || defaultTitle(content.type)}</h2>

@@ -167,7 +167,11 @@ export interface ContentSeed {
 /** A quest made only of QR spots (no AR image, no .mind) — what the editor produces for QR-only quests. */
 export async function seedQrQuest(
   user: TestUser,
-  opts: { published?: boolean; title?: string; spotId?: string; spotName?: string; contents?: ContentSeed[] } = {}
+  opts: {
+    published?: boolean; title?: string; spotId?: string; spotName?: string; contents?: ContentSeed[];
+    /** Extra experience fields (theme, brandColor, brandName…). */
+    experience?: Record<string, unknown>;
+  } = {}
 ) {
   const published = opts.published ?? true;
   const experience = await user.pb.collection('experiences').create({
@@ -178,6 +182,7 @@ export async function seedQrQuest(
     isPublic: published,
     createdBy: user.id,
     compiledTargetIds: [],
+    ...opts.experience,
   });
   const spot = await user.pb.collection('targets').create({
     ...(opts.spotId ? { id: opts.spotId } : {}),
