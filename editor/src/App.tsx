@@ -1,12 +1,16 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './stores/auth';
 import { AppShell } from './ui/AppShell';
-import AuthPage from './routes/Auth';
-import Dashboard from './routes/Dashboard';
-import ExperiencePage from './routes/Experience';
-import TargetPage from './routes/Target';
+import { Spinner } from './ui';
+
+// Route-level code splitting: Target pulls in Three.js + Quill, Experience pulls in
+// the MindAR compiler on publish. Keep them out of the login/dashboard bundle.
+const AuthPage = lazy(() => import('./routes/Auth'));
+const Dashboard = lazy(() => import('./routes/Dashboard'));
+const ExperiencePage = lazy(() => import('./routes/Experience'));
+const TargetPage = lazy(() => import('./routes/Target'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,6 +20,14 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function RouteFallback() {
+  return (
+    <div className="flex items-center justify-center py-24 text-zinc-500">
+      <Spinner className="w-6 h-6" />
+    </div>
+  );
+}
 
 function Protected({ children }: { children: JSX.Element }) {
   const user = useAuth((s) => s.user);
@@ -41,9 +53,9 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<PublicOnly><AuthPage /></PublicOnly>} />
+          <Route path="/login" element={<PublicOnly><Suspense fallback={<RouteFallback />}><AuthPage /></Suspense></PublicOnly>} />
 
-          <Route element={<Protected><AppShell><Outlet /></AppShell></Protected>}>
+          <Route element={<Protected><AppShell><Suspense fallback={<RouteFallback />}><Outlet /></Suspense></AppShell></Protected>}>
             <Route index element={<Dashboard />} />
             <Route path="quests/:id" element={<ExperiencePage />} />
             <Route path="quests/:id/targets/:targetId" element={<TargetPage />} />

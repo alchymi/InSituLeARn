@@ -1,4 +1,13 @@
-import { Compiler } from 'mind-ar/dist/mindar-image.prod.js';
+// The MindAR compiler bundles TensorFlow.js (~2 MB). It is only needed when publishing,
+// so it is imported on demand instead of statically.
+let compilerModule: Promise<typeof import('mind-ar/dist/mindar-image.prod.js')> | null = null;
+function loadCompiler() {
+  if (!compilerModule) {
+    compilerModule = import('mind-ar/dist/mindar-image.prod.js');
+    compilerModule.catch(() => { compilerModule = null; });
+  }
+  return compilerModule;
+}
 
 export async function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -34,6 +43,7 @@ export async function compileMergedMindTargets(
   images: HTMLImageElement[],
   onProgress: (p: number) => void
 ): Promise<Blob> {
+  const { Compiler } = await loadCompiler();
   const compiler = new Compiler();
   await compiler.compileImageTargets(images, (p: number) => {
     onProgress(Math.max(0, Math.min(100, p)));

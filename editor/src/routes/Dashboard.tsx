@@ -45,7 +45,7 @@ export default function Dashboard() {
     queryKey: ['experiences', user?.id],
     queryFn: async () => {
       const res = await pb.collection('experiences').getList<ExperienceRecord>(1, 50, {
-        filter: `createdBy = "${user!.id}"`,
+        filter: pb.filter('createdBy = {:uid}', { uid: user!.id }),
         sort: '-updated',
       });
       return res.items;

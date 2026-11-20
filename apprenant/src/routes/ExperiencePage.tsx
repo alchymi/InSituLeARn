@@ -3,10 +3,30 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
 import { loadProgress, markDiscovered, resetProgress, targetHues } from '../lib/progress';
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
-import { ArExperience, type DebugSnapshot, type TrackingState } from '../ar/ArExperience';
+import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 
 type Phase = 'loading' | 'error' | 'landing' | 'starting' | 'ar';
+
+/** Only http(s) embeds — a `javascript:` iframe src would run in our origin. */
+function isHttpUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+// Three.js + MindAR engine, loaded on demand (prefetched as soon as the landing screen shows).
+let arEngine: Promise<typeof import('../ar/ArExperience')> | null = null;
+function loadArEngine() {
+  if (!arEngine) {
+    arEngine = import('../ar/ArExperience');
+    arEngine.catch(() => { arEngine = null; }); // allow retry after a network failure
+  }
+  return arEngine;
+}
 
 interface LoadedData {
   experience: ExperienceRecord;
@@ -40,15 +60,15 @@ export default function ExperiencePage() {
       setError(null);
       try {
         const exp = await pb.collection('experiences').getFirstListItem<ExperienceRecord>(
-          `slug = "${slug}" && status = "published" && isPublic = true`
+          pb.filter('slug = {:slug} && status = "published" && isPublic = true', { slug })
         );
         const [targetsList, contentsList] = await Promise.all([
           pb.collection('targets').getList<TargetRecord>(1, 200, {
-            filter: `experience = "${exp.id}" && isActive = true`,
+            filter: pb.filter('experience = {:id} && isActive = true', { id: exp.id }),
             sort: 'order,created',
           }),
           pb.collection('ar_contents').getList<ArContentRecord>(1, 500, {
-            filter: `experience = "${exp.id}" && isVisible = true`,
+            filter: pb.filter('experience = {:id} && isVisible = true', { id: exp.id }),
             sort: 'order,created',
           }),
         ]);
@@ -58,6 +78,8 @@ export default function ExperiencePage() {
         setData(loaded);
         setDiscovered(new Set(loadProgress(slug).discovered));
         setPhase('landing');
+        // Warm up the AR engine while the user reads the landing screen.
+        loadArEngine().catch(() => { /* surfaced again on startAR */ });
       } catch (err) {
         if (cancelled) return;
         const status = (err as { status?: number })?.status;
@@ -87,6 +109,8 @@ export default function ExperiencePage() {
     setPhase('starting');
     try {
       const compiledUrl = pbFileUrl(experience, experience.compiledTargets);
+      const { ArExperience } = await loadArEngine();
+      if (!containerRef.current) return;
 
       const ar = new ArExperience({
         container: containerRef.current,
@@ -113,7 +137,7 @@ export default function ExperiencePage() {
         },
         onTargetLost: () => { /* no-op for now */ },
         onContentTap: (content) => {
-          if (content.type === 'embed' && content.embedUrl) {
+          if (content.type === 'embed' && content.embedUrl && isHttpUrl(content.embedUrl)) {
             setEmbedModal({ url: content.embedUrl, title: content.title });
           }
         },
@@ -494,6 +518,8 @@ function EmbedModal({ url, title, onClose }: { url: string; title?: string; onCl
         title={title || 'Embed'}
         allow="accelerometer; gyroscope; autoplay; encrypted-media; fullscreen"
         referrerPolicy="no-referrer"
+        // Third-party content authored by any editor: no top-level navigation, no downloads.
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
       />
     </div>
   );

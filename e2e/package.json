@@ -1,0 +1,20 @@
+{
+  "name": "insitu-e2e",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "End-to-end + API rules tests (Playwright) against an isolated PocketBase",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "install-browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "pocketbase": "0.21.5",
+    "typescript": "5.4.5"
+  }
+}

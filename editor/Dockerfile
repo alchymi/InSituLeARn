@@ -19,6 +19,7 @@ COPY --from=build /app/dist /usr/share/nginx/html
 
 # nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Runtime config injector — runs before nginx starts (nginx-alpine convention)
 COPY docker-entrypoint.sh /docker-entrypoint.d/30-insitu-config.sh

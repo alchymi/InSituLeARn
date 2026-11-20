@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
+import { sanitizeRichHtml } from '../lib/sanitize';
 
 interface QuillEditorProps {
   value: string;
@@ -31,7 +32,7 @@ export function QuillEditor({ value, onChange, placeholder }: QuillEditorProps) 
       },
     });
 
-    if (value) editor.clipboard.dangerouslyPasteHTML(value);
+    if (value) editor.clipboard.dangerouslyPasteHTML(sanitizeRichHtml(value));
 
     editor.on('text-change', () => {
       const html = editor.root.innerHTML;

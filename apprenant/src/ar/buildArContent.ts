@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
+import { sanitizeRichHtml } from '../lib/sanitize';
 import { pbFileUrl, type ArContentRecord } from '../lib/pb';
 
 const gltfLoader = new GLTFLoader();
@@ -102,7 +103,7 @@ function buildTextPanel(content: ArContentRecord): THREE.Object3D {
 
 // ─── Rich info card (Quill HTML → html2canvas → texture) ──────
 async function buildInfoCard(content: ArContentRecord): Promise<THREE.Object3D> {
-  const sanitized = sanitizeHtml(content.body || '');
+  const sanitized = sanitizeRichHtml(content.body || '');
 
   // Offscreen render container — styled via .ar-info-card class in index.css
   const host = document.createElement('div');
@@ -274,17 +275,4 @@ function measureTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth:
     }
   }
   return lines * lineHeight;
-}
-
-/**
- * Minimal HTML sanitizer for Quill output. POC-level.
- * For production: swap in DOMPurify.
- */
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<(script|style|iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|link|meta)[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*"[^"]*"/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*'[^']*'/gi, '')
-    .replace(/javascript:/gi, '');
 }

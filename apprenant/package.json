@@ -9,6 +9,7 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
+    "dompurify": "3.4.18",
     "html2canvas": "1.4.1",
     "mind-ar": "1.2.5",
     "pocketbase": "0.21.5",

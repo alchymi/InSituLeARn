@@ -22,7 +22,7 @@ export default function ExperiencePage() {
     queryKey: ['targets', id],
     queryFn: async () => {
       const res = await pb.collection('targets').getList<TargetRecord>(1, 200, {
-        filter: `experience = "${id}"`,
+        filter: pb.filter('experience = {:id}', { id }),
         sort: 'order,created',
       });
       return res.items;

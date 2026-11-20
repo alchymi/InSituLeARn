@@ -15,16 +15,19 @@ server/pocketbase/   PocketBase 0.22.21 (Go) — Dockerfile + pb_migrations/ (JS
 editor/              Back-office éditeur — React, port dev 5174 (HTTP)
 apprenant/           App WebAR publique — React + Three.js + MindAR, port dev 8443 (HTTPS auto)
 phase0/              Prototype tracking nu (vanilla TS, sans React) — gardé pour référence, pas déployé
+e2e/                 Tests Playwright (UI + règles d'API PocketBase) — package pnpm indépendant
 design/              Maquettes HTML statiques + design tokens (design-system.md)
 docker-compose.yml   Orchestration ; profil `prod` pour les deux fronts
 MiseEnProd.md        Procédure de déploiement home lab (Cloudflare Tunnel) — la suivre pas à pas pour déployer
 ```
 
-`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
+`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
+
+Les versions de dépendances sont **épinglées exactement** (pas de `^`). Après une modif manuelle de `package.json`, relancer `pnpm install` pour resynchroniser le lockfile — sinon `pnpm install --frozen-lockfile` échoue dans le build Docker.
 
 ## Commandes
 
-Aucun framework de test n'est installé (pas de Playwright/Vitest malgré le PRD). La seule barrière qualité est `tsc --noEmit` via `pnpm build`. Pas d'ESLint/Prettier configurés non plus.
+Barrières qualité : `tsc --noEmit` via `pnpm build` (dans chaque app) + la suite Playwright `e2e/`. Pas d'ESLint/Prettier configurés. La CI GitHub Actions (`.github/workflows/ci.yml`) exécute build des 2 apps, e2e et build des images Docker.
 
 ```bash
 # Dev — PocketBase via Docker, fronts en pnpm (depuis editor/ ou apprenant/)
@@ -35,9 +38,19 @@ cd apprenant && pnpm install && pnpm dev  # https://localhost:8443/ (cert auto-s
 # Vérif types + build (le "test" du projet)
 pnpm build        # = tsc --noEmit && vite build
 
+# Tests e2e + règles d'API (depuis e2e/) — pas besoin de Docker
+cd e2e && pnpm install && pnpm run install-browsers   # 1re fois : Chromium
+pnpm test                              # tout (≈15 s)
+pnpm test:api                          # uniquement les règles PocketBase
+pnpm exec playwright test -g "quest"   # un test par son titre
+
 # Prod — les 3 services en Docker (build des fronts inclus)
 docker compose --profile prod up -d --build
 ```
+
+**Harness e2e** : Playwright démarre lui-même un PocketBase **isolé** (binaire officiel 0.22.21 téléchargé dans `e2e/.pb/`, base vidée à chaque run, vraies migrations de `server/pocketbase/pb_migrations`) sur `:8099`, l'éditeur sur `:5184` et l'apprenant sur `:8453` — ports décalés pour ne pas gêner une stack de dev. Pour viser une stack déjà lancée (ex. images Docker de prod) : `E2E_PB_URL=… E2E_EDITOR_URL=… E2E_APPRENANT_URL=… pnpm test` — **jamais contre une base contenant de vraies données** (les tests créent des comptes et des quêtes). Toute nouvelle règle d'accès doit avoir son test dans `e2e/tests/rules.spec.ts`, vérifié rouge sans la règle.
+
+**Bundles** : les routes sont chargées en `React.lazy` et le compilateur MindAR (`editor/src/lib/compile.ts`) comme le moteur AR (`ArExperience`, préchargé dès l'écran d'accueil d'une quête) en `import()` dynamique. Ne pas réintroduire d'import statique de `three`, `mind-ar`, `quill` ou `html2canvas` depuis `App.tsx` ou une route légère — le test « login page does not pull the 3D / AR bundles » le détecte.
 
 L'app **apprenant tourne en HTTPS en dev** (`@vitejs/plugin-basic-ssl`) car la caméra l'exige. Son `vite.config.ts` **proxifie `/api` et `/_` vers PocketBase** (`localhost:8092`) pour éviter le mixed-content quand on teste depuis un téléphone sur le LAN (`https://192.168.x.x:8443`). L'éditeur, lui, tourne en HTTP simple (port 5174).
 
@@ -77,7 +90,11 @@ Points clés :
 - `ar_contents.type` ∈ `text | image | model3d | embed | info`. Le type `info` a **remplacé `h5p`** (migration `1700000002`) : il stocke du HTML riche (Quill) dans `body`, rendu en carte AR. Tout H5P est abandonné.
 - `ar_contents` porte la transfo 3D (`position/rotation/scale` XYZ — rotations en **degrés** en base, converties en radians au build) et `actionType` (`none | open_modal | open_url | next_step`).
 
-**Règles d'accès** : pas de modèle de rôles `admin/editor/viewer` appliqué. L'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants). Le **self-register est ouvert** (`users.createRule = ""`). Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). Le champ `users.role` existe mais n'est pas utilisé pour l'autorisation.
+**Règles d'accès** : pas de modèle de rôles `admin/editor/viewer` appliqué. L'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants). Le **self-register est ouvert**. Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). Le champ `users.role` existe mais n'est pas utilisé pour l'autorisation, et ne peut pas être posé via l'API publique.
+
+Migration `1700000003_harden_access_rules.js` : une règle d'update PocketBase ne vérifie que l'enregistrement **tel qu'il est stocké**, pas les valeurs soumises. Il faut donc **toujours** contraindre les champs de relation/propriété dans `@request.data` (ex. `@request.data.experience:isset = false || @request.data.experience = experience`), sinon un compte quelconque peut déplacer son contenu dans l'expérience publiée d'un autre. Même logique en création : `ar_contents` exige `target.experience = experience`, `experiences` exige `@request.data.createdBy = @request.auth.id`.
+
+Côté front, filtres PocketBase **toujours** via `pb.filter('champ = {:param}', { param })`, jamais par interpolation de chaîne (le slug de `/e/:slug` vient de l'URL).
 
 > Modifier le schéma = écrire une **nouvelle** migration JS horodatée dans `pb_migrations/`, jamais éditer une migration déjà appliquée. Quirk PocketBase : muter les `SchemaField` en place (ne pas les spread — ça casse le marshaling Go), cf. commentaires des migrations existantes.
 
@@ -91,14 +108,16 @@ Points clés :
 | Éditeur HTML riche | TipTap | **Quill 2** |
 | Compilation `.mind` | manuelle / service externe | **in-browser à la publication**, mergée |
 | Contenu interactif | quiz / H5P | type `info` (HTML Quill) ; H5P supprimé |
-| Tests | Playwright + Lighthouse | aucun test installé |
+| Tests | Playwright + Lighthouse | Playwright (`e2e/`) : UI éditeur/apprenant + règles d'API ; pas de Lighthouse |
 
 ## Contraintes WebAR (toujours valables)
 
 - **HTTPS obligatoire** pour la caméra (donc pas de `http://` sauf `localhost` ; d'où le SSL auto en dev apprenant et l'exigence d'exposer PB en HTTPS — sinon mixed-content).
 - **iOS Safari** : audio/vidéo bloqués sans interaction utilisateur → toujours requérir un tap avant lecture.
 - Le flux caméra **ne doit jamais** être envoyé au serveur.
-- HTML utilisateur (`info`) doit être **sanitizé** avant rendu. Le sanitizer actuel (`sanitizeHtml` dans `buildArContent.ts`) est volontairement minimal et **niveau POC** — le remplacer par DOMPurify avant prod sérieuse.
+- HTML utilisateur (`info`) est **sanitizé** par DOMPurify (`src/lib/sanitize.ts`, dupliqué dans les 2 apps) avec une allowlist calquée sur la toolbar Quill (h2/h3, gras/italique/souligné, listes, liens). Si on ajoute un format à la toolbar Quill, l'ajouter aussi à l'allowlist des **deux** copies, sinon il disparaît au rendu AR.
+- Les embeds (`embedUrl`) sont du contenu tiers écrit par n'importe quel éditeur : iframe en `sandbox` (pas de navigation top-level) et seules les URLs `http(s)` sont ouvertes.
+- En-têtes de sécurité nginx dans `security-headers.conf` (un par app, inclus dans **chaque** `location` qui pose son propre `add_header`, sinon nginx les perd). Éditeur non « framable » ; apprenant framable volontairement (futur embed LMS) et seul à avoir `camera=(self)`.
 - Cibles perf : chargement < 5 s, détection target < 2 s.
 
 ## Déploiement

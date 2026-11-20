@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
+import { sanitizeRichHtml } from '../lib/sanitize';
 import { pbFileUrl } from '../lib/pb';
 import type { ArContentRecord } from '../types';
 
@@ -98,7 +99,7 @@ function buildTextPanel(content: ArContentRecord): THREE.Object3D {
 }
 
 async function buildInfoCard(content: ArContentRecord): Promise<THREE.Object3D> {
-  const sanitized = sanitizeHtml(content.body || '');
+  const sanitized = sanitizeRichHtml(content.body || '');
 
   const host = document.createElement('div');
   host.className = 'ar-info-card';
@@ -248,13 +249,4 @@ function measureTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth:
     }
   }
   return lines * lineHeight;
-}
-
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<(script|style|iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|link|meta)[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*"[^"]*"/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*'[^']*'/gi, '')
-    .replace(/javascript:/gi, '');
 }

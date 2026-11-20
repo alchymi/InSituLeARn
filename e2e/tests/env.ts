@@ -1,0 +1,12 @@
+/**
+ * Default: an isolated local stack started by Playwright (ports offset from the dev
+ * defaults 8092 / 5174 / 8443 so a running dev stack is untouched).
+ *
+ * Set E2E_PB_URL + E2E_EDITOR_URL + E2E_APPRENANT_URL to run the suite against an
+ * already-running stack instead (e.g. the production Docker images). ⚠ The tests create
+ * accounts and quests — point them at a staging / throwaway database, never real prod data.
+ */
+export const EXTERNAL = !!process.env.E2E_EDITOR_URL;
+export const PB_URL = process.env.E2E_PB_URL ?? 'http://127.0.0.1:8099';
+export const EDITOR_URL = process.env.E2E_EDITOR_URL ?? 'http://127.0.0.1:5184';
+export const APPRENANT_URL = process.env.E2E_APPRENANT_URL ?? 'https://127.0.0.1:8453';

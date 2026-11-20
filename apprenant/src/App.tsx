@@ -1,15 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import ExperiencePage from './routes/ExperiencePage';
 import Home from './routes/Home';
+import { Spinner } from './ui';
+
+// The experience page pulls in Three.js + MindAR + html2canvas (~3 MB). Keep it out
+// of the initial bundle so the landing page loads instantly.
+const ExperiencePage = lazy(() => import('./routes/ExperiencePage'));
+
+function RouteFallback() {
+  return (
+    <div className="h-full w-full flex items-center justify-center text-zinc-400">
+      <Spinner className="w-8 h-8" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/e/:slug" element={<ExperiencePage />} />
-        <Route path="/" element={<Home />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/e/:slug" element={<ExperiencePage />} />
+          <Route path="/" element={<Home />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

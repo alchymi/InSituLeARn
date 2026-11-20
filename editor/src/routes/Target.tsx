@@ -24,7 +24,7 @@ export default function TargetPage() {
     queryKey: ['contents', targetId],
     queryFn: async () => {
       const res = await pb.collection('ar_contents').getList<ArContentRecord>(1, 200, {
-        filter: `target = "${targetId}"`,
+        filter: pb.filter('target = {:targetId}', { targetId }),
         sort: 'order,created',
       });
       return res.items;
