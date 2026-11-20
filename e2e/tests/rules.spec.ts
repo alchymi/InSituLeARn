@@ -125,6 +125,31 @@ test.describe('PocketBase API rules', () => {
     });
   });
 
+  test.describe('QR spots', () => {
+    test('a QR spot needs no image and resolves publicly to its quest', async () => {
+      const spot = await alice.pb.collection('targets').create({
+        experience: aliceExp.experience.id, name: 'Spot QR', kind: 'qr', isActive: true,
+      });
+      expect(spot.sourceImage).toBe('');
+      const pub = await anonClient().collection('targets').getOne(spot.id, { expand: 'experience' });
+      expect(pub.expand?.experience?.slug).toBe(aliceExp.experience.slug);
+      await alice.pb.collection('targets').delete(spot.id);
+    });
+
+    test('a QR spot of a draft quest is not public', async () => {
+      const spot = await mallory.pb.collection('targets').create({
+        experience: malloryExp.experience.id, name: 'Spot QR', kind: 'qr', isActive: true,
+      });
+      await expectRejected(anonClient().collection('targets').getOne(spot.id));
+    });
+
+    test('an unknown spot kind is refused', async () => {
+      await expectRejected(
+        alice.pb.collection('targets').create({ experience: aliceExp.experience.id, name: 'X', kind: 'nfc', isActive: true })
+      );
+    });
+  });
+
   test.describe('media content types', () => {
     test('video (link) and audio (uploaded file) contents are accepted and publicly readable', async () => {
       const video = await alice.pb.collection('ar_contents').create({

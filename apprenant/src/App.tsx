@@ -6,6 +6,8 @@ import { Spinner } from './ui';
 // The experience page pulls in Three.js + MindAR + html2canvas (~3 MB). Keep it out
 // of the initial bundle so the landing page loads instantly.
 const ExperiencePage = lazy(() => import('./routes/ExperiencePage'));
+const SpotRedirect = lazy(() => import('./routes/Redirects').then((m) => ({ default: m.SpotRedirect })));
+const QuestRedirect = lazy(() => import('./routes/Redirects').then((m) => ({ default: m.QuestRedirect })));
 
 function RouteFallback() {
   return (
@@ -21,6 +23,8 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/e/:slug" element={<ExperiencePage />} />
+          <Route path="/s/:spotId" element={<SpotRedirect />} />
+          <Route path="/q/:questId" element={<QuestRedirect />} />
           <Route path="/" element={<Home />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

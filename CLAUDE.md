@@ -21,7 +21,7 @@ docker-compose.yml   Orchestration ; profil `prod` pour les deux fronts
 MiseEnProd.md        Procédure de déploiement home lab (Cloudflare Tunnel) — la suivre pas à pas pour déployer
 ```
 
-`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/lib/media.ts`, `src/ar/markers.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
+`editor/` et `apprenant/` sont deux apps Vite **indépendantes** (chacune son `package.json`, son `pnpm-lock.yaml`). Elles partagent par **copie** plusieurs fichiers quasi-identiques (`src/lib/config.ts`, `src/lib/pb.ts`, `src/lib/mind-ar.d.ts`, `src/lib/sanitize.ts`, `src/lib/media.ts`, `src/lib/spots.ts`, `src/ar/markers.ts`, `src/ar/buildArContent.ts`) — il n'y a **pas** de package partagé. Modifier l'un n'affecte pas l'autre : penser à répliquer un changement commun dans les deux si nécessaire.
 
 Les versions de dépendances sont **épinglées exactement** (pas de `^`). Après une modif manuelle de `package.json`, relancer `pnpm install` pour resynchroniser le lockfile — sinon `pnpm install --frozen-lockfile` échoue dans le build Docker.
 
@@ -43,6 +43,8 @@ cd e2e && pnpm install && pnpm run install-browsers   # 1re fois : Chromium
 pnpm test                              # tout (≈15 s)
 pnpm test:api                          # uniquement les règles PocketBase
 pnpm exec playwright test -g "quest"   # un test par son titre
+# Le projet "mobile-camera" donne à Chromium une fausse caméra qui filme un QR code
+# (.y4m généré par scripts/make-qr-video.ts) → teste le scanner de bout en bout.
 
 # Prod — les 3 services en Docker (build des fronts inclus)
 docker compose --profile prod up -d --build
@@ -69,16 +71,24 @@ Les variables `.env` (à la racine, voir `.env.example`) sont `POCKETBASE_PUBLIC
 - `buildArContent.ts` — construit un `THREE.Object3D` par `ar_content` selon son `type`. `text` et `info` sont rendus en **canvas → CanvasTexture** (info passe par `html2canvas` sur du HTML Quill sanitizé). Le tap est géré par raycasting ; seuls les objets dont un ancêtre porte `userData.contentId` sont cliquables (cf. `embed`).
 - L'adapter AR.js mentionné dans le PRD **n'existe pas** : seul MindAR est implémenté, sans la couche d'abstraction `MindArAdapter`/`ArJsAdapter` prévue.
 
+## Spots : image AR ou QR code
+
+Un **spot** = un enregistrement `targets`. `targets.kind` (migration `1700000005`) : `image` (défaut, aussi quand vide) = cible AR suivie par MindAR ; `qr` = débloqué en scannant un QR code imprimé, sans image ni `.mind`, contenus affichés en **fiche 2D** (`apprenant/src/ui/SpotSheet.tsx`, qui sait aussi rouvrir n'importe quel spot découvert).
+
+- Les QR imprimés encodent des **URLs stables** : `/s/<spotId>` (→ `/e/<slug>?spot=<id>`) et `/q/<questId>` (→ `/e/<slug>`), résolues par `apprenant/src/routes/Redirects.tsx`. Ils survivent à un changement de slug. Générés dans l'éditeur par `editor/src/ui/QrCode.tsx` (SVG + téléchargement PNG/SVG), planche imprimable `/quests/:id/print`.
+- **Un seul bouton « Scanner »** côté apprenant : si la quête a des spots image compilés → MindAR, et les QR sont lus **dans le même flux caméra** (`arRef.current.video`) ; sinon → caméra simple (`QrCamera.tsx`). Détection : `BarcodeDetector` natif si dispo, sinon `jsqr` chargé à la demande (`src/lib/qrScan.ts`). Un QR scanné avec l'appareil photo natif du téléphone ouvre directement `/s/<id>` (pas besoin de l'app).
+- Interprétation d'un QR : `parseScan` (`src/lib/spots.ts`, dupliqué) — seul le **chemin** compte (le QR peut avoir été imprimé avec un autre hostname du même déploiement), ids validés.
+
 ## Pipeline de compilation `.mind` (≠ PRD)
 
 Contrairement au PRD (qui parlait de compilation manuelle/externe), **la compilation se fait dans le navigateur de l'éditeur, au moment de la publication** :
 
-1. L'éditeur charge toutes les `sourceImage` des targets de l'expérience.
-2. `editor/src/lib/compile.ts` (`compileMergedMindTargets`) les compile en **un seul `.mind` mergé** via le `Compiler` de MindAR.
-3. Ce fichier est uploadé dans `experiences.compiledTargets` (champ ajouté par migration `1700000001`).
-4. L'apprenant charge directement `compiledTargets` — il ne recompile jamais.
+1. L'éditeur charge les `sourceImage` des spots **image actifs** de l'expérience (`arSpots()` dans `Experience.tsx`), triés `order,created`.
+2. `editor/src/lib/compile.ts` (`compileMergedMindTargets`) les compile en **un seul `.mind` mergé** via le `Compiler` de MindAR (import dynamique).
+3. Ce fichier est uploadé dans `experiences.compiledTargets` (vidé si la quête n'a que des spots QR), et l'**ordre exact** des ids compilés dans `experiences.compiledTargetIds`.
+4. L'apprenant charge `compiledTargets` et mappe index d'anchor → spot via `compiledTargetIds` (`imageSpotsInAnchorOrder`) — il ne recompile ni ne recalcule jamais l'ordre. Un spot désactivé depuis la publication devient un slot `null` (index conservé).
 
-Raison du merge : MindAR ne charge qu'un seul `.mind` par runtime. Le champ `targets.compiledTarget` (par-target) existe encore au schéma mais c'est `experiences.compiledTargets` qui sert au runtime apprenant.
+L'éditeur affiche un bandeau « republie » quand les spots AR actifs ne correspondent plus à `compiledTargetIds`. Ajouter un spot image ne compile plus rien (la compilation par spot de l'ancien `targets.compiledTarget` est abandonnée — champ conservé au schéma, inutilisé).
 
 ## Modèle de données PocketBase (≠ PRD)
 

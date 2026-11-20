@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { EDITOR_URL } from './env';
-import { loginEditor, newUser, seedExperience, uid } from './helpers';
+import { APPRENANT_URL, EDITOR_URL } from './env';
+import { loginEditor, newUser, seedExperience, seedQrQuest, uid } from './helpers';
 
 test.describe('editor (back-office)', () => {
   test('redirects anonymous visitors to the login page', async ({ page }) => {
@@ -63,6 +63,59 @@ test.describe('editor (back-office)', () => {
     await page.getByLabel('URL de la page à afficher').fill('https://example.org/module');
     await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(page.getByTestId('content-row').filter({ hasText: 'example.org/module' })).toContainText('iframe');
+  });
+
+  test('create a QR spot, get its stable QR code, print the sheet', async ({ page }) => {
+    const user = await newUser('qr-editor');
+    const seeded = await seedExperience(user, { published: false, title: 'Visite usine' });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}`);
+
+    // Quest QR (stable /q/<id> URL, independent of the slug)
+    await expect(page.getByTestId('qr-code').first()).toHaveAttribute('data-value', `${APPRENANT_URL}/q/${seeded.experience.id}`);
+
+    await page.getByRole('button', { name: 'Ajouter un spot' }).click();
+    await page.getByRole('radio', { name: 'QR code' }).click();
+    await page.getByLabel('Nom du spot').fill('Quai de chargement');
+    await page.getByRole('button', { name: 'Ajouter le spot' }).click();
+
+    const card = page.getByTestId('spot-card').filter({ hasText: 'Quai de chargement' });
+    await expect(card).toContainText('QR');
+    await expect(card.getByTestId('qr-code')).toHaveAttribute('data-value', new RegExp(`^${APPRENANT_URL}/s/[a-z0-9]{15}$`));
+
+    // Spot page: QR spots have no 3D layout view
+    await card.click();
+    await expect(page.getByRole('heading', { name: 'Contenus de la fiche' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Visuel' })).toHaveCount(0);
+
+    // Printable sheet: quest card + one card per QR spot
+    await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}/print`);
+    await expect(page.getByTestId('print-card')).toHaveCount(2);
+    await expect(page.getByTestId('print-card').nth(1)).toContainText('Quai de chargement');
+  });
+
+  test('a QR-only quest publishes without AR compilation', async ({ page }) => {
+    const user = await newUser('qr-publisher');
+    const { experience, spot } = await seedQrQuest(user, { published: false, title: 'Quête sans AR' });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${experience.id}`);
+    await page.getByTestId('publish-toggle').click();
+    await expect(page.getByTestId('publish-toggle')).toHaveText('Dépublier');
+
+    const published = await user.pb.collection('experiences').getOne(experience.id);
+    expect(published.status).toBe('published');
+    expect(published.compiledTargets).toBe('');
+    expect(published.compiledTargetIds).toEqual([]);
+    expect(spot.kind).toBe('qr');
+  });
+
+  test('warns when AR spots changed since publication', async ({ page }) => {
+    const user = await newUser('stale-editor');
+    // Published, but without a recorded compilation order (older publication)
+    const seeded = await seedExperience(user, { published: true });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}`);
+    await expect(page.getByTestId('ar-stale')).toContainText('republie');
   });
 
   test('login page does not pull the 3D / AR bundles', async ({ page }) => {

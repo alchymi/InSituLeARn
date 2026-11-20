@@ -7,6 +7,9 @@ import { Badge, Button, Card, EmptyState, Input, Label, Select, Spinner, Textare
 import { QuillEditor } from '../ui/QuillEditor';
 import { VisualEditor } from '../ar/VisualEditor';
 import { AUDIO_FILE_RE, isHttpUrl, parseVideoUrl } from '../lib/media';
+import { getConfig } from '../lib/config';
+import { spotKind, spotUrl } from '../lib/spots';
+import { QrCode } from '../ui/QrCode';
 
 export default function TargetPage() {
   const { id: questId, targetId } = useParams<{ id: string; targetId: string }>();
@@ -55,6 +58,8 @@ export default function TargetPage() {
   }
 
   const sourceUrl = target.sourceImage ? pbFileUrl(target, target.sourceImage) : '';
+  const isQr = spotKind(target) === 'qr';
+  const currentView = isQr ? 'list' : view; // QR spots show their contents as a 2D sheet: no 3D layout
 
   return (
     <div>
@@ -65,6 +70,7 @@ export default function TargetPage() {
         </Link>
         <div className="h-4 w-px bg-white/10" />
         <h1 className="text-[14px] font-semibold heading-tight truncate">{target.name}</h1>
+        <Badge color={isQr ? 'blue' : 'zinc'}>{isQr ? 'spot QR' : 'spot AR'}</Badge>
         <Badge color={target.isActive ? 'emerald' : 'zinc'}>
           {target.isActive ? 'active' : 'inactive'}
         </Badge>
@@ -72,12 +78,21 @@ export default function TargetPage() {
 
       <div className="p-8 max-w-6xl space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-6">
-          <div>
-            <div className="aspect-square rounded-2xl overflow-hidden border border-white/[0.08] bg-zinc-900">
-              {sourceUrl && <img src={sourceUrl} alt={target.name} className="w-full h-full object-cover" />}
+          {isQr ? (
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0E0E11] p-4">
+              <QrCode value={spotUrl(getConfig('PUBLIC_APP_URL', ''), target.id)} label={target.name} size={220} />
+              <p className="mt-3 text-[11px] text-zinc-500 leading-relaxed text-center">
+                Imprime ce QR code et place-le sur le terrain. Il reste valable si tu renommes le spot ou la quête.
+              </p>
             </div>
-            <p className="mt-2 text-[11px] text-zinc-500 font-mono break-all">{target.compiledTarget}</p>
-          </div>
+          ) : (
+            <div>
+              <div className="aspect-square rounded-2xl overflow-hidden border border-white/[0.08] bg-zinc-900">
+                {sourceUrl && <img src={sourceUrl} alt={target.name} className="w-full h-full object-cover" />}
+              </div>
+              <p className="mt-2 text-[11px] text-zinc-500">Image AR · compilée avec les autres à la publication.</p>
+            </div>
+          )}
 
           <Card>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -96,7 +111,7 @@ export default function TargetPage() {
                   onBlur={(e) => { const v = parseInt(e.target.value, 10) || 0; if (v !== (target.order ?? 0)) updateTarget.mutate({ order: v }); }}
                 />
               </div>
-              <div>
+              {!isQr && <div>
                 <Label>Largeur physique (cm)</Label>
                 <Input
                   type="number"
@@ -105,7 +120,7 @@ export default function TargetPage() {
                   placeholder="ex: 21"
                   onBlur={(e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) updateTarget.mutate({ physicalWidthCm: v }); }}
                 />
-              </div>
+              </div>}
               <div>
                 <Label>État</Label>
                 <Select
@@ -132,13 +147,13 @@ export default function TargetPage() {
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[18px] font-semibold heading-tight">Contenus AR</h2>
+              <h2 className="text-[18px] font-semibold heading-tight">{isQr ? 'Contenus de la fiche' : 'Contenus AR'}</h2>
               <span className="text-[12px] text-zinc-500">{contents?.length ?? 0}</span>
             </div>
-            <ViewToggle view={view} setView={setView} />
+            {!isQr && <ViewToggle view={view} setView={setView} />}
           </div>
 
-          {view === 'list' && (
+          {currentView === 'list' && (
             <>
               <AddContentForm questId={questId!} targetId={targetId!} />
 
@@ -175,7 +190,7 @@ export default function TargetPage() {
             </>
           )}
 
-          {view === 'visual' && contents && contents.length === 0 && (
+          {currentView === 'visual' && contents && contents.length === 0 && (
             <div className="mt-4">
               <EmptyState
                 title="Pas encore de contenu à positionner"
@@ -184,7 +199,7 @@ export default function TargetPage() {
             </div>
           )}
 
-          {view === 'visual' && contents && contents.length > 0 && (
+          {currentView === 'visual' && contents && contents.length > 0 && (
             <VisualEditor
               target={target}
               contents={contents}
@@ -196,13 +211,13 @@ export default function TargetPage() {
         <Card className="border-red-500/20 bg-red-500/[0.03]">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-[13px] font-semibold text-zinc-200">Supprimer cette cible</p>
+              <p className="text-[13px] font-semibold text-zinc-200">Supprimer ce spot</p>
               <p className="text-[12px] text-zinc-500 mt-0.5">Les contenus liés seront aussi supprimés.</p>
             </div>
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm(`Supprimer la cible "${target.name}" ? Cette action est irréversible.`)) deleteTarget.mutate();
+                if (confirm(`Supprimer le spot "${target.name}" ? Cette action est irréversible.`)) deleteTarget.mutate();
               }}
               loading={deleteTarget.isPending}
             >

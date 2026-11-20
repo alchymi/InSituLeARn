@@ -73,6 +73,14 @@ export async function seedExperience(
   form.append('isActive', 'true');
   const target = await user.pb.collection('targets').create(form);
 
+  if (published) {
+    // Placeholder .mind so the learner app treats the quest as AR-capable (not a real MindAR file).
+    // compiledTargetIds is left unset on purpose: it mimics a publication made before it existed.
+    const mind = new FormData();
+    mind.append('compiledTargets', new Blob([new Uint8Array([4, 5, 6])]), 'experience.mind');
+    await user.pb.collection('experiences').update(experience.id, mind);
+  }
+
   const content = await user.pb.collection('ar_contents').create({
     experience: experience.id,
     target: target.id,
@@ -87,6 +95,55 @@ export async function seedExperience(
   });
 
   return { experience, target, content };
+}
+
+export interface ContentSeed {
+  type: 'text' | 'info' | 'image' | 'video' | 'audio' | 'model3d' | 'embed';
+  title?: string;
+  body?: string;
+  embedUrl?: string;
+  /** Uploaded into `media`. */
+  file?: { data: Buffer; name: string; type: string };
+}
+
+/** A quest made only of QR spots (no AR image, no .mind) — what the editor produces for QR-only quests. */
+export async function seedQrQuest(
+  user: TestUser,
+  opts: { published?: boolean; title?: string; spotId?: string; spotName?: string; contents?: ContentSeed[] } = {}
+) {
+  const published = opts.published ?? true;
+  const experience = await user.pb.collection('experiences').create({
+    title: opts.title ?? 'Quête QR',
+    slug: uid('qr-'),
+    status: published ? 'published' : 'draft',
+    navigationMode: 'free',
+    isPublic: published,
+    createdBy: user.id,
+    compiledTargetIds: [],
+  });
+  const spot = await user.pb.collection('targets').create({
+    ...(opts.spotId ? { id: opts.spotId } : {}),
+    experience: experience.id,
+    name: opts.spotName ?? 'Spot QR',
+    kind: 'qr',
+    order: 0,
+    isActive: true,
+  });
+  const contents: RecordModel[] = [];
+  for (const [i, c] of (opts.contents ?? [{ type: 'text', title: 'Consigne', body: 'Porter les EPI.' }]).entries()) {
+    const form = new FormData();
+    form.append('experience', experience.id);
+    form.append('target', spot.id);
+    form.append('type', c.type);
+    form.append('order', String(i));
+    form.append('isVisible', 'true');
+    if (c.title) form.append('title', c.title);
+    if (c.body) form.append('body', c.body);
+    if (c.embedUrl) form.append('embedUrl', c.embedUrl);
+    if (c.file) form.append('media', new Blob([c.file.data], { type: c.file.type }), c.file.name);
+    contents.push(await user.pb.collection('ar_contents').create(form));
+  }
+  return { experience, spot, contents };
 }
 
 /** Log an API-created editor into the back-office UI. */

@@ -8,7 +8,8 @@ export type TrackingState = 'idle' | 'searching' | 'found' | 'lost';
 export interface ArExperienceOptions {
   container: HTMLElement;
   compiledTargetSrc: string;
-  targets: TargetRecord[];
+  /** Image spots in anchor order (index i = target i of the .mind). null = spot no longer active. */
+  targets: Array<TargetRecord | null>;
   contents: ArContentRecord[];
   onTrackingState: (state: TrackingState, label: string) => void;
   onTargetFound: (target: TargetRecord, isFirstTime: boolean) => void;
@@ -33,6 +34,8 @@ const MATRIX_EPSILON = 1e-5;
 export class ArExperience {
   private mindar: MindARThree;
   private targets: TargetRecord[];
+  /** MindAR target index for each entry of `targets`. */
+  private anchorIndex: number[];
   private contents: ArContentRecord[];
   private opts: ArExperienceOptions;
   private discovered: Set<string>;
@@ -52,9 +55,14 @@ export class ArExperience {
 
   constructor(opts: ArExperienceOptions) {
     this.opts = opts;
-    this.targets = [...opts.targets].sort(
-      (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created < b.created ? -1 : 1)
-    );
+    this.targets = [];
+    this.anchorIndex = [];
+    opts.targets.forEach((t, i) => {
+      if (t) {
+        this.targets.push(t);
+        this.anchorIndex.push(i);
+      }
+    });
     this.contents = opts.contents;
     this.discovered = new Set(opts.initialDiscovered);
 
@@ -76,12 +84,17 @@ export class ArExperience {
     return this.mindar.renderer.domElement;
   }
 
+  /** Camera feed (available once started) — also used for QR detection. */
+  get video(): HTMLVideoElement | null {
+    return this.mindar.video ?? null;
+  }
+
   async start() {
     const { renderer, scene, camera } = this.mindar;
 
     for (let i = 0; i < this.targets.length; i++) {
       const target = this.targets[i];
-      const anchor = this.mindar.addAnchor(i);
+      const anchor = this.mindar.addAnchor(this.anchorIndex[i]);
       this.anchors.push(anchor);
       this.childrenCache.push([]);
       this.lastUpdated.push(-Infinity);

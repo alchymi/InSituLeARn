@@ -10,3 +10,6 @@ export const EXTERNAL = !!process.env.E2E_EDITOR_URL;
 export const PB_URL = process.env.E2E_PB_URL ?? 'http://127.0.0.1:8099';
 export const EDITOR_URL = process.env.E2E_EDITOR_URL ?? 'http://127.0.0.1:5184';
 export const APPRENANT_URL = process.env.E2E_APPRENANT_URL ?? 'https://127.0.0.1:8453';
+
+/** Fixed id of the QR spot shown by the fake camera (scanner.spec.ts). PocketBase ids: 15 × [a-z0-9]. */
+export const SCANNER_SPOT_ID = 'e2eqrspot000001';

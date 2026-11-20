@@ -112,3 +112,17 @@
   color: #71717A;
   font-style: italic;
 }
+
+/* ─── Rich HTML in the 2D spot sheet ─────────────────────────────────── */
+.spot-rich { font-size: 15px; line-height: 1.6; color: #d4d4d8; }
+.spot-rich h1, .spot-rich h2 { font-size: 19px; font-weight: 600; color: #fafafa; letter-spacing: -0.015em; margin: 18px 0 8px; }
+.spot-rich h3 { font-size: 16px; font-weight: 600; color: #fafafa; margin: 14px 0 6px; }
+.spot-rich p { margin: 0 0 10px; }
+.spot-rich strong, .spot-rich b { color: #fafafa; font-weight: 600; }
+.spot-rich ul, .spot-rich ol { padding-left: 22px; margin: 6px 0 12px; }
+.spot-rich ul { list-style: disc; }
+.spot-rich ol { list-style: decimal; }
+.spot-rich li[data-list="bullet"] { list-style-type: disc; } /* Quill 2 renders bullets as <ol><li data-list="bullet"> */
+.spot-rich li { margin: 4px 0; }
+.spot-rich li .ql-ui { display: none; }
+.spot-rich a { color: #60a5fa; text-decoration: underline; text-underline-offset: 2px; }

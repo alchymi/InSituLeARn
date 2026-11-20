@@ -30,6 +30,8 @@ export interface ExperienceRecord extends RecordModel {
   isPublic: boolean;
   publishedAt?: string;
   compiledTargets?: string;
+  /** Target ids in the order they were compiled into compiledTargets (anchor index). */
+  compiledTargetIds?: string[] | null;
   createdBy: string;
 }
 
@@ -37,8 +39,10 @@ export interface TargetRecord extends RecordModel {
   experience: string;
   name: string;
   description?: string;
-  sourceImage: string;
-  compiledTarget: string;
+  /** 'image' (AR image target, default) or 'qr' (unlocked by scanning a QR code). */
+  kind?: 'image' | 'qr' | '';
+  sourceImage?: string;
+  compiledTarget?: string;
   physicalWidthCm?: number;
   order?: number;
   isActive: boolean;

@@ -17,6 +17,8 @@ declare module 'mind-ar/dist/mindar-image-three.prod.js' {
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
     camera: THREE.Camera;
+    /** Camera <video>, created by start(). */
+    video?: HTMLVideoElement;
     addAnchor(targetIndex: number): {
       group: THREE.Group;
       onTargetFound?: () => void;

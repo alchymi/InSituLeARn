@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
 import { loadProgress, markDiscovered, resetProgress, targetHues } from '../lib/progress';
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
+import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
+import { startQrScan } from '../lib/qrScan';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
+import { SpotSheet } from '../ui/SpotSheet';
+import { QrCamera } from '../ui/QrCamera';
 
-type Phase = 'loading' | 'error' | 'landing' | 'starting' | 'ar';
+type Phase = 'loading' | 'error' | 'landing' | 'starting' | 'scan';
+/** 'ar' = MindAR image tracking (+ QR read from its camera feed); 'qr' = plain camera, QR only. */
+type ScanMode = 'ar' | 'qr';
 
 // Three.js + MindAR engine, loaded on demand (prefetched as soon as the landing screen shows).
 let arEngine: Promise<typeof import('../ar/ArExperience')> | null = null;
@@ -21,25 +27,55 @@ function loadArEngine() {
 
 interface LoadedData {
   experience: ExperienceRecord;
+  /** All active spots (image + QR), in display order. */
   targets: TargetRecord[];
   contents: ArContentRecord[];
 }
 
+interface Toast {
+  tone: 'success' | 'info' | 'warn';
+  title: string;
+  text?: string;
+  action?: { label: string; to: string };
+}
+
 export default function ExperiencePage() {
   const { slug } = useParams<{ slug: string }>();
-  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const debugMode = searchParams.get('debug') === '1';
   const [phase, setPhase] = useState<Phase>('loading');
+  const [scanMode, setScanMode] = useState<ScanMode>('ar');
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<LoadedData | null>(null);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [tracking, setTracking] = useState<{ state: TrackingState; label: string }>({ state: 'idle', label: 'Prêt' });
-  const [unlockToast, setUnlockToast] = useState<{ id: string; name: string } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const [overlay, setOverlay] = useState<ArContentRecord | null>(null);
+  const [sheetSpot, setSheetSpot] = useState<TargetRecord | null>(null);
+  const [foundSpot, setFoundSpot] = useState<TargetRecord | null>(null);
   const [debugSnap, setDebugSnap] = useState<DebugSnapshot[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const arRef = useRef<ArExperience | null>(null);
+  const toastTimer = useRef<number>();
+  // The camera keeps seeing the QR code after its sheet is closed: don't reopen it right away.
+  const lastClosedSpot = useRef<{ id: string; at: number }>({ id: '', at: 0 });
+  // Read from callbacks registered once (AR engine, QR loop) — keep them current.
+  const live = useRef({ data, sheetOpen: false, overlayOpen: false });
+  live.current = { data, sheetOpen: !!sheetSpot, overlayOpen: !!overlay };
+
+  const imageSpots = useMemo(
+    () => (data ? imageSpotsInAnchorOrder(data.targets, data.experience.compiledTargetIds) : []),
+    [data]
+  );
+  const canRunAr = !!data?.experience.compiledTargets && imageSpots.some(Boolean);
+
+  const showToast = useCallback((t: Toast, ms = 2600) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(t);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
+  }, []);
 
   // Load experience by slug
   useEffect(() => {
@@ -69,8 +105,10 @@ export default function ExperiencePage() {
         setData(loaded);
         setDiscovered(new Set(loadProgress(slug).discovered));
         setPhase('landing');
-        // Warm up the AR engine while the user reads the landing screen.
-        loadArEngine().catch(() => { /* surfaced again on startAR */ });
+        // Warm up the AR engine while the user reads the landing screen (only if AR is used).
+        if (exp.compiledTargets && targetsList.items.some((t) => spotKind(t) === 'image')) {
+          loadArEngine().catch(() => { /* surfaced again on startScan */ });
+        }
       } catch (err) {
         if (cancelled) return;
         const status = (err as { status?: number })?.status;
@@ -86,47 +124,108 @@ export default function ExperiencePage() {
     return () => { cancelled = true; };
   }, [slug]);
 
-  // Start AR
-  async function startAR() {
-    if (!data || !containerRef.current || !slug) return;
-    const { experience, targets, contents } = data;
+  /** Record a discovery (once) and give feedback. QR spots open their sheet directly. */
+  const unlockSpot = useCallback((spot: TargetRecord, via: 'ar' | 'qr') => {
+    const current = live.current.data;
+    if (!slug || !current) return;
+    const progress = loadProgress(slug);
+    const firstTime = !progress.discovered.includes(spot.id);
+    if (firstTime) {
+      const next = markDiscovered(slug, spot.id, current.targets.length);
+      setDiscovered(new Set(next.discovered));
+    }
+    if (via === 'qr') {
+      setSheetSpot(spot);
+    } else if (firstTime) {
+      showToast({ tone: 'success', title: 'Nouveau découvert', text: spot.name });
+    }
+  }, [slug, showToast]);
 
-    if (!experience.compiledTargets) {
-      setError('Cette quête n\'a pas de cibles compilées. L\'éditeur doit re-publier.');
-      setPhase('error');
-      return;
+  // Deep link from a printed QR scanned with the phone's own camera: /e/<slug>?spot=<id>
+  useEffect(() => {
+    if (!data) return;
+    const spotId = searchParams.get('spot');
+    if (!spotId) return;
+    const spot = data.targets.find((t) => t.id === spotId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('spot');
+    setSearchParams(next, { replace: true });
+    if (spot) unlockSpot(spot, 'qr');
+    else showToast({ tone: 'warn', title: 'Spot introuvable', text: 'Ce QR code ne correspond à aucun spot actif de cette quête.' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  /** A QR code was read by the in-app scanner (AR or QR mode). */
+  const handleScan = useCallback(async (text: string) => {
+    const current = live.current;
+    if (!current.data || current.sheetOpen || current.overlayOpen) return;
+    const { experience, targets } = current.data;
+    const result = parseScan(text);
+
+    if (result?.kind === 'spot') {
+      const spot = targets.find((t) => t.id === result.spotId);
+      const recentlyClosed = lastClosedSpot.current.id === result.spotId && Date.now() - lastClosedSpot.current.at < 8000;
+      if (spot && recentlyClosed) return;
+      if (spot) return unlockSpot(spot, 'qr');
+      // Maybe a spot of another quest
+      try {
+        const other = await pb.collection('targets').getOne<TargetRecord>(result.spotId);
+        if (other.experience !== experience.id) {
+          return showToast({ tone: 'info', title: 'Autre quête', text: 'Ce QR code appartient à une autre quête.', action: { label: 'Ouvrir', to: `/s/${other.id}` } }, 5000);
+        }
+      } catch { /* not found / not public */ }
+      return showToast({ tone: 'warn', title: 'Spot inactif', text: 'Ce QR code ne correspond à aucun spot actif.' });
+    }
+    if (result?.kind === 'quest') {
+      if (result.questId === experience.id || result.slug === experience.slug) {
+        return showToast({ tone: 'info', title: 'Tu es déjà dans cette quête' });
+      }
+      const to = result.questId ? `/q/${result.questId}` : `/e/${encodeURIComponent(result.slug!)}`;
+      return showToast({ tone: 'info', title: 'Autre quête', text: 'Ce QR code ouvre une autre quête.', action: { label: 'Ouvrir', to } }, 5000);
+    }
+    showToast({ tone: 'warn', title: 'QR code non reconnu', text: 'Ce n\'est pas un QR code InSitu.' });
+  }, [unlockSpot, showToast]);
+
+  // Start the camera
+  async function startScan() {
+    if (!data || !containerRef.current || !slug) return;
+    const { experience, contents } = data;
+
+    if (!canRunAr) {
+      // No AR image spots → camera for QR codes only.
+      setScanMode('qr');
+      setTracking({ state: 'searching', label: 'Vise un QR code' });
+      setPhase('starting');
+      return; // <QrCamera> mounts and reports readiness / errors
     }
 
+    setScanMode('ar');
     setPhase('starting');
     try {
-      const compiledUrl = pbFileUrl(experience, experience.compiledTargets);
+      const compiledUrl = pbFileUrl(experience, experience.compiledTargets!);
       const { ArExperience } = await loadArEngine();
       if (!containerRef.current) return;
 
       const ar = new ArExperience({
         container: containerRef.current,
         compiledTargetSrc: compiledUrl,
-        targets,
+        targets: imageSpots,
         contents,
         initialDiscovered: discovered,
-        onTrackingState: (state, label) => setTracking({ state, label }),
+        onTrackingState: (state, label) => {
+          setTracking({ state, label: state === 'searching' ? 'Cadre une image ou un QR code' : label });
+          if (state === 'lost') setFoundSpot(null);
+        },
         onTargetFound: async (target, isFirstTime) => {
-          if (isFirstTime) {
-            const next = markDiscovered(slug, target.id, targets.length);
-            const nextSet = new Set(next.discovered);
-            setDiscovered(nextSet);
-            setUnlockToast({ id: target.id, name: target.name });
-            window.setTimeout(() => setUnlockToast(null), 2500);
-
-            // Capture polaroid souvenir for this target
-            if (containerRef.current && arRef.current) {
-              const dataUrl = await capturePolaroid(containerRef.current, arRef.current.rendererCanvas);
-              if (dataUrl) savePolaroid(slug, target.id, dataUrl);
-            }
-            // No auto-transition to a "complete" screen — the user can keep scanning.
+          setFoundSpot(target);
+          unlockSpot(target, 'ar');
+          if (isFirstTime && containerRef.current && arRef.current) {
+            // Polaroid souvenir for this spot
+            const dataUrl = await capturePolaroid(containerRef.current, arRef.current.rendererCanvas);
+            if (dataUrl) savePolaroid(slug, target.id, dataUrl);
           }
         },
-        onTargetLost: () => { /* no-op for now */ },
+        onTargetLost: () => { /* handled through tracking state */ },
         onContentTap: (content) => {
           if (hasOverlay(content)) setOverlay(content);
         },
@@ -135,7 +234,7 @@ export default function ExperiencePage() {
 
       arRef.current = ar;
       await ar.start();
-      setPhase('ar');
+      setPhase('scan');
     } catch (err) {
       console.error(err);
       setError((err as Error)?.message || 'Échec démarrage caméra');
@@ -143,16 +242,24 @@ export default function ExperiencePage() {
     }
   }
 
+  // In AR mode, also read QR codes from MindAR's camera feed.
+  useEffect(() => {
+    if (phase !== 'scan' || scanMode !== 'ar') return;
+    return startQrScan(() => arRef.current?.video ?? null, (text) => { void handleScan(text); }, { intervalMs: 500 });
+  }, [phase, scanMode, handleScan]);
+
   // Cleanup
   useEffect(() => {
     return () => {
       arRef.current?.stop();
+      window.clearTimeout(toastTimer.current);
     };
   }, []);
 
   function backToLanding() {
     arRef.current?.stop();
     arRef.current = null;
+    setFoundSpot(null);
     setPhase('landing');
   }
 
@@ -164,11 +271,24 @@ export default function ExperiencePage() {
     setDiscovered(new Set());
   }
 
+  const cameraOn = phase === 'scan' || phase === 'starting';
+
   // ─── Render by phase ────────────────────────────────────────
   return (
     <div className="relative h-full w-full overflow-hidden">
       {/* AR canvas mount point — kept mounted across phases, transparent until AR runs */}
-      <div ref={containerRef} className={`ar-container ${phase === 'ar' || phase === 'starting' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
+      <div ref={containerRef} className={`ar-container ${cameraOn && scanMode === 'ar' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
+
+      {cameraOn && scanMode === 'qr' && (
+        <QrCamera
+          onCode={(text) => { void handleScan(text); }}
+          onReady={() => setPhase('scan')}
+          onError={(err) => {
+            setError((err as Error)?.message || 'Impossible d\'accéder à la caméra');
+            setPhase('error');
+          }}
+        />
+      )}
 
       {phase === 'loading' && <LoadingView />}
       {phase === 'error' && <ErrorView message={error || ''} />}
@@ -179,8 +299,9 @@ export default function ExperiencePage() {
           targets={data.targets}
           discovered={discovered}
           completed={!!loadProgress(slug || '').completedAt}
-          onStart={startAR}
+          onStart={startScan}
           onReset={handleReset}
+          onOpenSpot={setSheetSpot}
         />
       )}
       {phase === 'starting' && (
@@ -189,21 +310,59 @@ export default function ExperiencePage() {
           <p className="mt-4 text-[13px] text-zinc-400">Démarrage de la caméra…</p>
         </div>
       )}
-      {(phase === 'ar' || phase === 'starting') && data && (
+      {cameraOn && data && (
         <ArOverlay
-          experience={data.experience}
           targets={data.targets}
           discovered={discovered}
           tracking={tracking}
-          unlockToast={unlockToast}
+          foundSpot={scanMode === 'ar' ? foundSpot : null}
+          onOpenSpot={setSheetSpot}
           onBack={backToLanding}
         />
       )}
+      {toast && (
+        <ToastView toast={toast} onAction={(to) => { setToast(null); backToLanding(); navigate(to); }} />
+      )}
+      {sheetSpot && data && (
+        <SpotSheet
+          spot={sheetSpot}
+          contents={data.contents}
+          onClose={() => {
+            lastClosedSpot.current = { id: sheetSpot.id, at: Date.now() };
+            setSheetSpot(null);
+          }}
+          onExpand={(c) => setOverlay(c)}
+        />
+      )}
       {overlay && <ContentOverlay content={overlay} onClose={() => setOverlay(null)} />}
-      {debugMode && (phase === 'ar' || phase === 'starting') && (
+      {debugMode && cameraOn && scanMode === 'ar' && (
         <DebugOverlay snap={debugSnap} />
       )}
-      {/* phase 'complete' removed — quest doesn't auto-finish */}
+    </div>
+  );
+}
+
+function ToastView({ toast, onAction }: { toast: Toast; onAction: (to: string) => void }) {
+  const tones = {
+    success: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400',
+    info: 'bg-blue-500/15 border-blue-500/30 text-blue-300',
+    warn: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+  };
+  return (
+    <div role="status" data-testid="toast"
+         className={`absolute top-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,360px)] px-4 py-3 rounded-2xl backdrop-blur-md border animate-unlock ${tones[toast.tone]}`}>
+      <div className="flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] uppercase tracking-wider font-medium">{toast.title}</p>
+          {toast.text && <p className="text-[13px] font-semibold text-white mt-0.5">{toast.text}</p>}
+        </div>
+        {toast.action && (
+          <button onClick={() => onAction(toast.action!.to)}
+                  className="h-8 px-3 rounded-full bg-white/10 border border-white/15 text-[12px] text-white font-medium shrink-0">
+            {toast.action.label}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -264,6 +423,7 @@ function LandingView({
   completed,
   onStart,
   onReset,
+  onOpenSpot,
 }: {
   slug: string;
   experience: ExperienceRecord;
@@ -272,6 +432,7 @@ function LandingView({
   completed: boolean;
   onStart: () => void;
   onReset: () => void;
+  onOpenSpot: (spot: TargetRecord) => void;
 }) {
   const count = discovered.size;
   const total = targets.length;
@@ -320,14 +481,14 @@ function LandingView({
 
         {total === 0 && (
           <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center">
-            <p className="text-[13px] text-zinc-400">Cette quête n'a pas encore de cible.</p>
+            <p className="text-[13px] text-zinc-400">Cette quête n'a pas encore de spot.</p>
           </div>
         )}
 
         {total > 0 && (
           <div className="mt-7 grid grid-cols-3 gap-3">
             {targets.map((t) => (
-              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} />
+              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)} />
             ))}
           </div>
         )}
@@ -345,13 +506,24 @@ function LandingView({
   );
 }
 
-function Slot({ slug, target, unlocked }: { slug: string; target: TargetRecord; unlocked: boolean }) {
+function Slot({ slug, target, unlocked, onOpen }: { slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void }) {
+  const isQr = spotKind(target) === 'qr';
   if (unlocked) {
     const polaroid = loadPolaroid(slug, target.id);
     const thumb = polaroid || (target.sourceImage ? pbFileUrl(target, target.sourceImage, { thumb: '200x200' }) : '');
     return (
-      <div className="relative aspect-square rounded-2xl overflow-hidden shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.10),0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.35)] animate-unlock">
-        {thumb && <img src={thumb} alt={target.name} className="absolute inset-0 w-full h-full object-cover" />}
+      <button
+        onClick={onOpen}
+        aria-label={`Ouvrir la fiche ${target.name}`}
+        className="relative aspect-square rounded-2xl overflow-hidden text-left shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.10),0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.35)] animate-unlock active:scale-[0.97] transition-transform"
+      >
+        {thumb ? (
+          <img src={thumb} alt={target.name} className="absolute inset-0 w-full h-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/25 to-emerald-500/20 flex items-center justify-center">
+            <QrGlyph className="w-9 h-9 text-white/70" />
+          </div>
+        )}
         <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.45) 100%)' }} />
         <div className="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-gradient-to-t from-black/85 to-transparent">
           <div className="text-[10px] font-medium text-white truncate">{target.name}</div>
@@ -366,7 +538,7 @@ function Slot({ slug, target, unlocked }: { slug: string; target: TargetRecord; 
             souvenir
           </div>
         )}
-      </div>
+      </button>
     );
   }
   const h = targetHues(target.id);
@@ -374,31 +546,45 @@ function Slot({ slug, target, unlocked }: { slug: string; target: TargetRecord; 
     <div
       className="relative aspect-square rounded-2xl slot-locked"
       style={{ ['--h1' as string]: h.h1, ['--h2' as string]: h.h2, ['--h3' as string]: h.h3, ['--rot' as string]: `${h.rot}deg` }}
+      aria-label={isQr ? 'Spot QR à découvrir' : 'Spot AR à découvrir'}
     >
       <div className="absolute inset-0 flex items-center justify-center">
-        <svg viewBox="0 0 24 24" className="w-5 h-5 text-white/15" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <rect x="3" y="11" width="18" height="11" rx="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </svg>
+        {isQr ? (
+          <QrGlyph className="w-5 h-5 text-white/20" />
+        ) : (
+          <svg viewBox="0 0 24 24" className="w-5 h-5 text-white/15" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        )}
       </div>
     </div>
   );
 }
 
+function QrGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v3" />
+    </svg>
+  );
+}
+
 // ─── ArOverlay ────────────────────────────────────────────────
 function ArOverlay({
-  experience,
   targets,
   discovered,
   tracking,
-  unlockToast,
+  foundSpot,
+  onOpenSpot,
   onBack,
 }: {
-  experience: ExperienceRecord;
   targets: TargetRecord[];
   discovered: Set<string>;
   tracking: { state: TrackingState; label: string };
-  unlockToast: { id: string; name: string } | null;
+  foundSpot: TargetRecord | null;
+  onOpenSpot: (spot: TargetRecord) => void;
   onBack: () => void;
 }) {
   const count = discovered.size;
@@ -446,16 +632,14 @@ function ArOverlay({
         {tracking.label}
       </p>
 
-      {/* Unlock toast */}
-      {unlockToast && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 px-4 py-3 rounded-2xl bg-emerald-500/15 backdrop-blur-md border border-emerald-500/30 animate-unlock pointer-events-none">
-          <div className="flex items-center gap-2">
-            <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
-            <div>
-              <p className="text-[10px] uppercase tracking-wider text-emerald-400 font-medium">Nouveau découvert</p>
-              <p className="text-[13px] font-semibold text-white mt-0.5">{unlockToast.name}</p>
-            </div>
-          </div>
+      {/* Spot currently tracked in AR → its 2D sheet */}
+      {foundSpot && (
+        <div className="absolute left-0 right-0 flex justify-center pointer-events-auto" style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 72px)' }}>
+          <button onClick={() => onOpenSpot(foundSpot)}
+                  className="h-10 px-4 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[13px] text-white font-medium flex items-center gap-2 active:scale-95">
+            Voir la fiche · <span className="max-w-[45vw] truncate">{foundSpot.name}</span>
+            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 18l6-6-6-6" /></svg>
+          </button>
         </div>
       )}
     </div>

@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
 import { isHttpUrl, parseVideoUrl } from '../lib/media';
 
-const GlbViewer = lazy(() => import('../ar/GlbViewer'));
+/** Three.js GLB viewer, loaded on demand. */
+export const GlbViewerLazy = lazy(() => import('../ar/GlbViewer'));
 
 /** Third-party content authored by any editor: no top-level navigation, no downloads. */
 export const IFRAME_SANDBOX =
@@ -81,7 +82,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
   } else if (content.type === 'model3d' && content.model3d) {
     body = (
       <Suspense fallback={<div className="flex-1" />}>
-        <GlbViewer src={pbFileUrl(content, content.model3d)} className="flex-1 w-full" />
+        <GlbViewerLazy src={pbFileUrl(content, content.model3d)} className="flex-1 w-full" />
       </Suspense>
     );
   }

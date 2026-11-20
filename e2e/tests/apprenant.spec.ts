@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { APPRENANT_URL, EXTERNAL } from './env';
-import { newUser, seedExperience } from './helpers';
+import { MP3_TINY, newUser, seedExperience, seedQrQuest } from './helpers';
 
 test.describe('apprenant (public WebAR app)', () => {
   test('home page renders', async ({ page }) => {
@@ -40,6 +40,55 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(page.getByRole('heading', { name: 'Visite de l’atelier' })).toBeVisible();
     await expect(page.getByText('/ 1')).toBeVisible(); // 0 / 1 targets discovered
     await arEngineRequested; // engine is warmed up before the user taps "start"
+  });
+
+  test('a printed QR link (/s/<spot>) opens the quest on that spot’s sheet, every content type readable', async ({ page }) => {
+    const author = await newUser('qr-author');
+    const { experience, spot } = await seedQrQuest(author, {
+      title: 'Parcours atelier',
+      spotName: 'Armoire électrique',
+      contents: [
+        { type: 'text', title: 'Consigne', body: 'Consigner avant toute intervention.' },
+        { type: 'info', title: 'Rappel', body: '<h2>EPI</h2><p>Gants <strong>isolants</strong></p><img src=x onerror="window.__xss=1"><script>window.__xss=1</script>' },
+        { type: 'video', title: 'Démonstration', embedUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+        { type: 'audio', title: 'Consigne audio', file: { data: MP3_TINY, name: 'consigne.mp3', type: 'audio/mpeg' } },
+        { type: 'embed', title: 'Module', embedUrl: 'https://example.org/' },
+      ],
+    });
+
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    // Redirected to the quest; the ?spot= parameter is consumed
+    await expect(page).toHaveURL(new RegExp(`/e/${experience.slug}$`));
+    const sheet = page.getByTestId('spot-sheet');
+    await expect(sheet.getByRole('heading', { name: 'Armoire électrique' })).toBeVisible();
+
+    await expect(sheet.getByText('Consigner avant toute intervention.')).toBeVisible();
+    await expect(sheet.locator('[data-content-type="info"] strong')).toHaveText('isolants');
+    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+    await expect(sheet.locator('[data-content-type="video"] iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+    await expect(sheet.locator('[data-content-type="audio"] audio')).toHaveAttribute('src', /consigne_\w+\.mp3$/);
+    const embed = sheet.locator('[data-content-type="embed"] iframe');
+    await expect(embed).toHaveAttribute('src', 'https://example.org/');
+    await expect(embed).toHaveAttribute('sandbox', /allow-scripts/);
+    expect(await embed.getAttribute('sandbox')).not.toContain('allow-top-navigation');
+
+    // Close → landing shows the spot as discovered; it can be reopened from the grid
+    await sheet.getByRole('button', { name: 'Fermer la fiche' }).click();
+    await expect(page.getByRole('heading', { name: 'Parcours atelier' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ouvrir la fiche Armoire électrique' }).click();
+    await expect(sheet).toBeVisible();
+  });
+
+  test('an unknown QR spot shows a clear message', async ({ page }) => {
+    await page.goto(`${APPRENANT_URL}/s/zzzzzzzzzzzzzzz`);
+    await expect(page.getByText('QR code inconnu')).toBeVisible();
+  });
+
+  test('a QR spot of a draft quest is not reachable', async ({ page }) => {
+    const author = await newUser('qr-draft');
+    const { spot } = await seedQrQuest(author, { published: false });
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    await expect(page.getByText('QR code inconnu')).toBeVisible();
   });
 
   test('rich HTML from the editor is sanitized before rendering', async ({ page }) => {

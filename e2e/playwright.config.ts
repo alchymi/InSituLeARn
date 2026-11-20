@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
-import { APPRENANT_URL, EDITOR_URL, EXTERNAL, PB_URL } from './tests/env';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APPRENANT_URL, EDITOR_URL, EXTERNAL, PB_URL, SCANNER_SPOT_ID } from './tests/env';
+import { makeQrVideo } from './scripts/make-qr-video';
 
 /**
  * E2E harness: an isolated PocketBase (fresh DB, real migrations) + both front-ends
@@ -8,6 +11,9 @@ import { APPRENANT_URL, EDITOR_URL, EXTERNAL, PB_URL } from './tests/env';
  */
 
 const reuse = !process.env.CI;
+
+// Fake camera for the scanner test: a video of the QR code printed for a known spot.
+const fakeCamera = makeQrVideo(`${APPRENANT_URL}/s/${SCANNER_SPOT_ID}`, join(dirname(fileURLToPath(import.meta.url)), '.cache', 'qr-spot.y4m'));
 
 export default defineConfig({
   testDir: './tests',
@@ -36,6 +42,21 @@ export default defineConfig({
       testMatch: /apprenant\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
     },
+    {
+      name: 'mobile-camera',
+      testMatch: /scanner\.spec\.ts/,
+      use: {
+        ...devices['Pixel 7'],
+        permissions: ['camera'],
+        launchOptions: {
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+            `--use-file-for-fake-video-capture=${fakeCamera}`,
+          ],
+        },
+      },
+    },
   ],
   webServer: EXTERNAL ? undefined : [
     {
@@ -51,7 +72,7 @@ export default defineConfig({
       url: EDITOR_URL,
       reuseExistingServer: reuse,
       timeout: 120_000,
-      env: { VITE_POCKETBASE_URL: PB_URL },
+      env: { VITE_POCKETBASE_URL: PB_URL, VITE_PUBLIC_APP_URL: APPRENANT_URL },
     },
     {
       command: 'pnpm --dir ../apprenant exec vite --host 127.0.0.1 --port 8453 --strictPort',

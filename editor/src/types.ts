@@ -19,6 +19,9 @@ export type ExperienceRecord = RecordModel & {
   navigationMode: NavigationMode;
   isPublic: boolean;
   publishedAt?: string;
+  compiledTargets?: string;
+  /** Target ids in the order they were compiled into compiledTargets (MindAR anchor index). */
+  compiledTargetIds?: string[] | null;
   createdBy: string;
 };
 
@@ -26,8 +29,10 @@ export type TargetRecord = RecordModel & {
   experience: string;
   name: string;
   description?: string;
-  sourceImage: string;
-  compiledTarget: string;
+  /** 'image' (AR image target, default) or 'qr' (unlocked by scanning a printed QR code). */
+  kind?: 'image' | 'qr' | '';
+  sourceImage?: string;
+  compiledTarget?: string;
   physicalWidthCm?: number;
   order?: number;
   isActive: boolean;
