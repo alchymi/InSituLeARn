@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, devices } from '@playwright/test';
 import { APPRENANT_URL, EXTERNAL } from './env';
-import { MP3_TINY, newUser, seedExperience, seedQrQuest } from './helpers';
+import { MP3_TINY, newLearner, newUser, seedExperience, seedQrQuest } from './helpers';
 
 test.describe('apprenant (public WebAR app)', () => {
   test('home page renders', async ({ page }) => {
@@ -77,6 +77,56 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(page.getByRole('heading', { name: 'Parcours atelier' })).toBeVisible();
     await page.getByRole('button', { name: 'Ouvrir la fiche Armoire électrique' }).click();
     await expect(sheet).toBeVisible();
+  });
+
+  test('first discovery creates a learner card that restores progress on another device', async ({ page, browser }) => {
+    const author = await newUser('card-author');
+    const { experience, spot } = await seedQrQuest(author, { title: 'Quête carte', spotName: 'Spot carte' });
+
+    // Device A: discover a spot → a card is created automatically
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
+    const chip = page.getByTestId('learner-chip');
+    await expect(chip).toHaveText(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    const code = (await chip.textContent())!.trim();
+
+    await chip.click();
+    await expect(page.getByTestId('learner-code')).toHaveText(code);
+    await page.getByRole('button', { name: 'afficher' }).click();
+    const secret = (await page.getByTestId('learner-secret').textContent())!.replace(/-/g, '');
+
+    // Progress is on the server, attached to the card
+    const progress = await author.pb.collection('learner_progress').getFullList({ filter: `experience = "${experience.id}"` });
+    expect(progress).toHaveLength(1);
+    expect(progress[0].discovered).toEqual([spot.id]);
+
+    // Device B: open the card link (what scanning the card's QR does) → same card, same progress
+    const deviceB = await browser.newContext({ ...devices['Pixel 7'], ignoreHTTPSErrors: true });
+    const pageB = await deviceB.newPage();
+    await pageB.goto(`${APPRENANT_URL}/carte#c=${code}&s=${secret}`);
+    await expect(pageB).toHaveURL(/\/carte$/); // secret removed from the address bar
+    await pageB.getByRole('button', { name: 'Utiliser' }).click();
+    await expect(pageB.getByTestId('learner-code')).toHaveText(code);
+    await pageB.goto(`${APPRENANT_URL}/e/${experience.slug}`);
+    await expect(pageB.getByRole('button', { name: 'Ouvrir la fiche Spot carte' })).toBeVisible();
+
+    // Deleting the card removes its server data
+    await pageB.goto(`${APPRENANT_URL}/carte`);
+    pageB.on('dialog', (d) => d.accept());
+    await pageB.getByRole('button', { name: 'Supprimer ma carte' }).click();
+    await expect(pageB.getByText('Pas encore de carte')).toBeVisible();
+    expect(await author.pb.collection('learner_progress').getFullList({ filter: `experience = "${experience.id}"` })).toHaveLength(0);
+    await deviceB.close();
+  });
+
+  test('a card can be typed in by hand', async ({ page }) => {
+    const learner = await newLearner();
+    await page.goto(`${APPRENANT_URL}/carte`);
+    await page.getByRole('button', { name: 'Saisir le code' }).click();
+    await page.getByLabel('Code (8 caractères)').fill(learner.code.toLowerCase().replace('-', ' '));
+    await page.getByLabel('Clé (16 caractères)').fill(learner.secret.match(/.{4}/g)!.join('-'));
+    await page.getByRole('button', { name: 'Valider' }).click();
+    await expect(page.getByTestId('learner-code')).toHaveText(learner.code);
   });
 
   test('an unknown QR spot shows a clear message', async ({ page }) => {

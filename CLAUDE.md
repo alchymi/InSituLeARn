@@ -79,6 +79,15 @@ Un **spot** = un enregistrement `targets`. `targets.kind` (migration `1700000005
 - **Un seul bouton « Scanner »** côté apprenant : si la quête a des spots image compilés → MindAR, et les QR sont lus **dans le même flux caméra** (`arRef.current.video`) ; sinon → caméra simple (`QrCamera.tsx`). Détection : `BarcodeDetector` natif si dispo, sinon `jsqr` chargé à la demande (`src/lib/qrScan.ts`). Un QR scanné avec l'appareil photo natif du téléphone ouvre directement `/s/<id>` (pas besoin de l'app).
 - Interprétation d'un QR : `parseScan` (`src/lib/spots.ts`, dupliqué) — seul le **chemin** compte (le QR peut avoir été imprimé avec un autre hostname du même déploiement), ids validés.
 
+## Carte apprenant (identité anonyme)
+
+Les apprenants n'ont **pas** de compte `users`. Collection **auth séparée `learners`** (migration `1700000006`) : `username` = code de la carte (`K7Q4-M2XD`, base32 Crockford), mot de passe = clé aléatoire de 16 caractères, `displayName` = pseudonyme généré. Aucun email (refusé par la règle de création), aucune donnée personnelle.
+
+- `apprenant/src/lib/learner.ts` : génération, login, restauration, suppression. La carte est **créée à la première découverte** (pas à chaque visite) et stockée en localStorage (`insitu:learner`).
+- QR de la carte → `/carte#c=<code>&s=<clé>` : le secret est dans le **fragment** (jamais envoyé au serveur) et retiré de la barre d'adresse à l'ouverture. Page `routes/CardPage.tsx` : afficher, enregistrer en PNG (ou partager), renommer, saisie manuelle, scan, oublier, supprimer.
+- `learner_progress` (un enregistrement par apprenant × quête, index unique) : spots découverts, fusionnés (union) avec le localStorage par `lib/progressSync.ts` — à l'ouverture d'une quête (`pullProgress`) et à chaque découverte (`pushProgress`, sérialisé). « Réinitialiser » supprime aussi la copie serveur. Lisible par l'auteur de la quête.
+- ⚠ Création de carte publique et sans limite de débit (PocketBase 0.22 n'a pas de rate limiter) : limiter `/api/collections/learners/records` côté Cloudflare si abus.
+
 ## Pipeline de compilation `.mind` (≠ PRD)
 
 Contrairement au PRD (qui parlait de compilation manuelle/externe), **la compilation se fait dans le navigateur de l'éditeur, au moment de la publication** :

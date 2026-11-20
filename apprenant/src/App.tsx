@@ -7,6 +7,7 @@ import { Spinner } from './ui';
 // of the initial bundle so the landing page loads instantly.
 const ExperiencePage = lazy(() => import('./routes/ExperiencePage'));
 const SpotRedirect = lazy(() => import('./routes/Redirects').then((m) => ({ default: m.SpotRedirect })));
+const CardPage = lazy(() => import('./routes/CardPage'));
 const QuestRedirect = lazy(() => import('./routes/Redirects').then((m) => ({ default: m.QuestRedirect })));
 
 function RouteFallback() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/e/:slug" element={<ExperiencePage />} />
           <Route path="/s/:spotId" element={<SpotRedirect />} />
           <Route path="/q/:questId" element={<QuestRedirect />} />
+          <Route path="/carte" element={<CardPage />} />
           <Route path="/" element={<Home />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -1,4 +1,4 @@
-interface ProgressState {
+export interface ProgressState {
   discovered: string[]; // target IDs
   completedAt?: string;
 }

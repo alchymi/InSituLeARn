@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { anonClient, expectRejected, MP3_TINY, newUser, seedExperience, uid, type Seeded, type TestUser } from './helpers';
+import {
+  anonClient, expectRejected, MP3_TINY, newLearner, newUser, seedExperience, uid,
+  type Seeded, type TestLearner, type TestUser,
+} from './helpers';
 
 /**
  * API rules — run against a real PocketBase 0.22.57 with the repo's migrations.
@@ -122,6 +125,68 @@ test.describe('PocketBase API rules', () => {
     test('can still update their own profile', async () => {
       const updated = await mallory.pb.collection('users').update(mallory.id, { name: 'Mallory renamed' });
       expect(updated.name).toBe('Mallory renamed');
+    });
+  });
+
+  test.describe('learner cards', () => {
+    let learner: TestLearner;
+    let other: TestLearner;
+    test.beforeAll(async () => {
+      learner = await newLearner();
+      other = await newLearner();
+    });
+
+    test('a card is private to its holder', async () => {
+      const self = await learner.pb.collection('learners').getOne(learner.id);
+      expect(self.username).toBe(learner.code);
+      await expectRejected(learner.pb.collection('learners').getOne(other.id));
+      expect((await learner.pb.collection('learners').getFullList()).map((l) => l.id)).toEqual([learner.id]);
+      await expectRejected(anonClient().collection('learners').getOne(learner.id));
+    });
+
+    test('the code cannot be changed, the display name can', async () => {
+      await expectRejected(learner.pb.collection('learners').update(learner.id, { username: 'HACK-0000' }));
+      const renamed = await learner.pb.collection('learners').update(learner.id, { displayName: 'Hibou sage' });
+      expect(renamed.displayName).toBe('Hibou sage');
+    });
+
+    test('no email can be attached (no personal data)', async () => {
+      await expectRejected(
+        anonClient().collection('learners').create({ username: 'MAIL-0001', email: 'x@y.z', password: 'aaaaaaaaaaaaaaaa', passwordConfirm: 'aaaaaaaaaaaaaaaa' })
+      );
+    });
+
+    test('progress: own, on published quests only; visible to the quest owner', async () => {
+      const rec = await learner.pb.collection('learner_progress').create({
+        learner: learner.id, experience: aliceExp.experience.id, discovered: [aliceExp.target.id],
+      });
+      // Not for a draft quest, not on behalf of another learner, not movable
+      await expectRejected(learner.pb.collection('learner_progress').create({ learner: learner.id, experience: malloryExp.experience.id, discovered: [] }));
+      await expectRejected(learner.pb.collection('learner_progress').create({ learner: other.id, experience: aliceExp.experience.id, discovered: [] }));
+      await expectRejected(learner.pb.collection('learner_progress').update(rec.id, { experience: malloryExp.experience.id }));
+      // One record per learner and quest
+      await expectRejected(learner.pb.collection('learner_progress').create({ learner: learner.id, experience: aliceExp.experience.id, discovered: [] }));
+
+      // Owner sees it, another editor and another learner don't
+      const seen = await alice.pb.collection('learner_progress').getFullList({ filter: alice.pb.filter('experience = {:e}', { e: aliceExp.experience.id }) });
+      expect(seen.map((r) => r.id)).toContain(rec.id);
+      await expectRejected(mallory.pb.collection('learner_progress').getOne(rec.id));
+      await expectRejected(other.pb.collection('learner_progress').getOne(rec.id));
+    });
+
+    test('a learner cannot edit quests', async () => {
+      await expectRejected(learner.pb.collection('ar_contents').update(aliceExp.content.id, { title: 'pwned' }));
+      await expectRejected(
+        learner.pb.collection('experiences').create({ title: 'x', slug: uid('l-'), status: 'draft', navigationMode: 'free', createdBy: learner.id })
+      );
+    });
+
+    test('deleting the card deletes its progress', async () => {
+      const temp = await newLearner();
+      await temp.pb.collection('learner_progress').create({ learner: temp.id, experience: aliceExp.experience.id, discovered: [] });
+      await temp.pb.collection('learners').delete(temp.id);
+      const left = await alice.pb.collection('learner_progress').getFullList({ filter: alice.pb.filter('learner = {:l}', { l: temp.id }) });
+      expect(left).toHaveLength(0);
     });
   });
 

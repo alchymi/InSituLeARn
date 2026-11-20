@@ -97,6 +97,25 @@ export async function seedExperience(
   return { experience, target, content };
 }
 
+export interface TestLearner {
+  pb: PocketBase;
+  id: string;
+  code: string;
+  secret: string;
+}
+
+/** A learner ID card created through the public API, like the learner app does. */
+export async function newLearner(): Promise<TestLearner> {
+  const pb = anonClient();
+  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const pick = (n: number) => Array.from({ length: n }, () => alphabet[Math.floor(Math.random() * 32)]).join('');
+  const code = `${pick(4)}-${pick(4)}`;
+  const secret = pick(16);
+  await pb.collection('learners').create({ username: code, password: secret, passwordConfirm: secret, displayName: 'Testeur' });
+  await pb.collection('learners').authWithPassword(code, secret);
+  return { pb, id: pb.authStore.model!.id, code, secret };
+}
+
 export interface ContentSeed {
   type: 'text' | 'info' | 'image' | 'video' | 'audio' | 'model3d' | 'embed';
   title?: string;

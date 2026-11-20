@@ -5,6 +5,8 @@ import { loadProgress, markDiscovered, resetProgress, targetHues } from '../lib/
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
 import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
 import { startQrScan } from '../lib/qrScan';
+import { pullProgress, pushProgress, resetServerProgress } from '../lib/progressSync';
+import { LearnerChip } from '../ui/LearnerChip';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
@@ -105,6 +107,10 @@ export default function ExperiencePage() {
         setData(loaded);
         setDiscovered(new Set(loadProgress(slug).discovered));
         setPhase('landing');
+        // Card on this device → merge its server-side progress (restored on another phone…)
+        pullProgress(exp.id, slug, targetsList.items.length)
+          .then((merged) => { if (merged && !cancelled) setDiscovered(new Set(merged.discovered)); })
+          .catch(() => { /* offline: local progress only */ });
         // Warm up the AR engine while the user reads the landing screen (only if AR is used).
         if (exp.compiledTargets && targetsList.items.some((t) => spotKind(t) === 'image')) {
           loadArEngine().catch(() => { /* surfaced again on startScan */ });
@@ -133,6 +139,8 @@ export default function ExperiencePage() {
     if (firstTime) {
       const next = markDiscovered(slug, spot.id, current.targets.length);
       setDiscovered(new Set(next.discovered));
+      // Creates the learner card on the first discovery, then keeps the server copy in sync.
+      pushProgress(current.experience.id, slug).catch((err) => console.warn('[progress] sync failed', err));
     }
     if (via === 'qr') {
       setSheetSpot(spot);
@@ -269,6 +277,7 @@ export default function ExperiencePage() {
     resetProgress(slug);
     dropPolaroids(slug);
     setDiscovered(new Set());
+    if (data) resetServerProgress(data.experience.id).catch(() => { /* offline */ });
   }
 
   const cameraOn = phase === 'scan' || phase === 'starting';
@@ -442,14 +451,17 @@ function LandingView({
     <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgba(59,130,246,0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), #09090B' }}>
       <header className="pt-12 px-6 pb-4 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)' }}>
         <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium px-2.5 h-6 inline-flex items-center rounded-full border border-white/10 bg-white/[0.04]">In Situ AR</span>
-        {count > 0 && (
-          <button
-            onClick={onReset}
-            className="text-[11px] text-zinc-500 hover:text-zinc-300 underline-offset-2 hover:underline"
-          >
-            Réinitialiser
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          {count > 0 && (
+            <button
+              onClick={onReset}
+              className="text-[11px] text-zinc-500 hover:text-zinc-300 underline-offset-2 hover:underline"
+            >
+              Réinitialiser
+            </button>
+          )}
+          <LearnerChip />
+        </div>
       </header>
 
       <div className="px-6 flex-1 overflow-y-auto scrollbar-thin pb-32">
