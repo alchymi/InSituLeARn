@@ -22,7 +22,7 @@ pnpm tutorials:render               # vidéos + index.html dans tutorials/out/vi
 pnpm tutorials:render 05 09         # seulement certains chapitres
 ```
 
-Résultat : `tutorials/out/videos/index.html` (lecteur avec la liste des chapitres et l’enchaînement automatique), un `.mp4` et un `.srt` par chapitre. Le dossier `out/` n’est pas versionné.
+Résultat : `tutorials/out/videos/index.html` (lecteur avec la liste des chapitres et l’enchaînement automatique), un `.mp4` et un `.srt` par chapitre, et toute la série en une seule vidéo : `tutoriels-insitu-complet.mp4` (+ `.srt`), avec un chapitre MP4 par tutoriel (navigables dans VLC, QuickTime…). Elle est assemblée sans réencodage (quelques secondes) à chaque rendu. Le dossier `out/` n’est pas versionné.
 
 - Voix : `TUTO_VOICE` (défaut `Achird` ; 30 voix Gemini, par exemple `Kore`, `Aoede`, `Charon`, `Sulafat`), style : `TUTO_STYLE`.
 - Les liens et QR codes affichés utilisent l’adresse fictive `https://ar.example.com` (voir `playwright.tutorials.config.ts`).

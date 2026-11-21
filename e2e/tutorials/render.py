@@ -4,7 +4,8 @@ Render the tutorial videos: screenshots + animated cursor + narration + subtitle
     python tutorials/render.py [chapter-id-prefix …]
 
 Needs Pillow, numpy and ffmpeg on PATH. Reads out/<chapter>/chapter.json (capture + tts.mjs)
-and writes out/videos/<chapter>.mp4 (+ .srt) and out/videos/index.html.
+and writes out/videos/<chapter>.mp4 (+ .srt), out/videos/index.html and the whole series in one
+file, out/videos/tutoriels-insitu-complet.mp4 (chapters + subtitles, assembled without re-encoding).
 """
 import json, math, subprocess, sys, wave
 from pathlib import Path
@@ -301,7 +302,7 @@ INDEX = """<!doctype html>
 <style>
 :root{color-scheme:dark;--bg:#0b0d12;--card:#14161c;--line:#262832;--fg:#f4f4f5;--muted:#a1a1aa;--accent:#fbbf24}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-header{padding:28px 24px 8px;max-width:1280px;margin:auto}h1{margin:0;font-size:26px}header p{color:var(--muted);margin:6px 0 0}
+header{padding:28px 24px 8px;max-width:1280px;margin:auto}header a{color:var(--accent)}h1{margin:0;font-size:26px}header p{color:var(--muted);margin:6px 0 0}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;max-width:1280px;margin:auto;padding:16px 24px 40px}
 video{width:100%;border-radius:12px;background:#000;aspect-ratio:16/9}
 #now h2{margin:14px 0 4px;font-size:20px}#now p{margin:0;color:var(--muted)}
@@ -311,7 +312,7 @@ button:hover{border-color:#3f3f46}button[aria-current=true]{border-color:var(--a
 .n{color:var(--accent);font-weight:700}.t{font-weight:600}.d{color:var(--muted);font-size:12px}
 @media (max-width:900px){main{grid-template-columns:1fr}ol{max-height:none}}
 </style></head><body>
-<header><h1>Tutoriels InSitu</h1><p>Toute la plateforme, de la création d’une quête au suivi des résultats. Sous-titres disponibles dans le lecteur.</p></header>
+<header><h1>Tutoriels InSitu</h1><p>Toute la plateforme, de la création d’une quête au suivi des résultats. Sous-titres disponibles dans le lecteur. <a href="tutoriels-insitu-complet.mp4" download>Télécharger la série complète en une vidéo</a>.</p></header>
 <main><section><video id="v" controls preload="metadata"></video><div id="now"><h2></h2><p></p></div></section><ol id="list"></ol></main>
 <script>
 const CH = __CHAPTERS__;
@@ -339,6 +340,57 @@ play(0, false);
 """
 
 
+COMPLETE = 'tutoriels-insitu-complet'
+
+
+def srt_time(t):
+    ms = int(round(t * 1000))
+    return f'{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}'
+
+
+def parse_srt_time(v):
+    h, m, rest = v.strip().split(':')
+    sec, ms = rest.split(',')
+    return int(h) * 3600 + int(m) * 60 + int(sec) + int(ms) / 1000
+
+
+def assemble(chapters):
+    """Concatenate every chapter into one MP4 (stream copy: all chapters share the same encoding),
+    with one MP4 chapter per tutorial and the subtitles shifted onto the global timeline."""
+    out, srt_out = VIDEOS / f'{COMPLETE}.mp4', VIDEOS / f'{COMPLETE}.srt'
+    concat, meta = VIDEOS / f'{COMPLETE}.concat.txt', VIDEOS / f'{COMPLETE}.ffmeta.txt'
+    esc = lambda v: ''.join('\\' + ch if ch in '=;#\\\n' else ch for ch in v)  # ffmetadata escaping
+    lines, chapters_meta, cues, t = ['ffconcat version 1.0'], [';FFMETADATA1', 'title=Tutoriels InSitu'], [], 0.0
+    for i, c in enumerate(chapters, 1):
+        lines += [f"file '{c['id']}.mp4'", f"duration {c['duration']:.6f}"]
+        chapters_meta += ['[CHAPTER]', 'TIMEBASE=1/1000', f'START={round(t * 1000)}',
+                          f"END={round((t + c['duration']) * 1000)}", f"title={esc(f'{i}. ' + c['title'])}"]
+        for block in (VIDEOS / f"{c['id']}.srt").read_text(encoding='utf-8').strip().split('\n\n'):
+            rows = block.strip().split('\n')
+            if len(rows) < 3 or '-->' not in rows[1]:
+                continue
+            a, b = (parse_srt_time(x) for x in rows[1].split('-->'))
+            cues.append((t + a, t + b, rows[2:]))
+        t += c['duration']
+    concat.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    meta.write_text('\n'.join(chapters_meta) + '\n', encoding='utf-8')
+    srt_out.write_text('\n'.join(f'{n}\n{srt_time(a)} --> {srt_time(b)}\n' + '\n'.join(text) + '\n'
+                                 for n, (a, b, text) in enumerate(cues, 1)), encoding='utf-8')
+    done = subprocess.run([
+        'ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(concat),
+        '-i', str(meta), '-i', str(srt_out),
+        '-map', '0:v', '-map', '0:a', '-map', '2:s', '-map_metadata', '1', '-map_chapters', '1',
+        '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=fre',
+        # Without a millisecond movie timescale the QuickTime chapter track overflows (garbled chapters).
+        '-movie_timescale', '1000', '-movflags', '+faststart', str(out),
+    ])
+    concat.unlink(missing_ok=True)
+    meta.unlink(missing_ok=True)
+    if done.returncode != 0:
+        raise SystemExit('ffmpeg failed while assembling the complete video')
+    print(f'  {out.name}  {int(t // 60)} min {int(t % 60):02d} s, {len(chapters)} chapitres')
+
+
 def main():
     prefixes = sys.argv[1:]
     dirs = sorted(d for d in OUT.iterdir() if d.is_dir() and (d / 'chapter.json').exists())
@@ -354,6 +406,8 @@ def main():
             dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0',
                                         str(VIDEOS / f'{meta["id"]}.mp4')], capture_output=True, text=True).stdout or 0)
             chapters.append({'id': meta['id'], 'title': meta['title'], 'summary': meta['summary'], 'duration': dur})
+    if chapters:
+        assemble(chapters)
     (VIDEOS / 'index.html').write_text(INDEX.replace('__CHAPTERS__', json.dumps(chapters, ensure_ascii=False)), encoding='utf-8')
     total = sum(c['duration'] for c in chapters)
     print(f'{len(chapters)} vidéo(s), {int(total // 60)} min {int(total % 60):02d} s — {VIDEOS / "index.html"}')
