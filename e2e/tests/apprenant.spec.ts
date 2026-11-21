@@ -40,6 +40,9 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(page.getByRole('heading', { name: 'Visite de l’atelier' })).toBeVisible();
     await expect(page.getByText('/ 1')).toBeVisible(); // 0 / 1 targets discovered
     await arEngineRequested; // engine is warmed up before the user taps "start"
+    // MindAR's camera <video> has z-index:-2: the AR container must isolate it, or the themed
+    // page background hides the camera feed (regression seen during the tutorial capture).
+    await expect(page.locator('.ar-container')).toHaveCSS('isolation', 'isolate');
   });
 
   test('a printed QR link (/s/<spot>) opens the quest on that spot’s sheet, every content type readable', async ({ page }) => {

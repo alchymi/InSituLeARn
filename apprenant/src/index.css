@@ -78,6 +78,10 @@
 }
 
 /* Make sure MindAR's camera + canvas span fullscreen */
+/* MindAR gives its camera <video> z-index:-2. Without its own stacking context, that video is
+   painted BELOW the quest root's themed background (bg-base) and the camera feed disappears. */
+.ar-container { isolation: isolate; }
+
 .ar-container,
 .ar-container > div,
 .ar-container video,
