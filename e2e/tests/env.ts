@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /**
  * Default: an isolated local stack started by Playwright (ports offset from the dev
  * defaults 8092 / 5174 / 8443 so a running dev stack is untouched).
@@ -20,3 +22,6 @@ export const MOCK_OIDC_URL = 'http://127.0.0.1:8098';
 export const PB_ADMIN = { email: 'e2e-admin@e2e.test', password: 'e2e-admin-password' };
 /** Given to PocketBase as INSITU_SUPERADMINS: these emails become super admins once verified. */
 export const SUPERADMIN_EMAILS = ['boss@e2e.test', 'sso.boss@e2e.test'];
+
+/** Fake camera file of the AR tracking test (ar.spec.ts), rewritten before each scan. */
+export const AR_CAMERA_FILE = fileURLToPath(new URL('../.cache/ar-camera.y4m', import.meta.url));

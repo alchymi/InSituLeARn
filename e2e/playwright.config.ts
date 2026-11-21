@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APPRENANT_URL, EDITOR_URL, EXTERNAL, MOCK_OIDC_URL, PB_ADMIN, PB_URL, SCANNER_SPOT_ID, SUPERADMIN_EMAILS } from './tests/env';
+import { APPRENANT_URL, AR_CAMERA_FILE, EDITOR_URL, EXTERNAL, MOCK_OIDC_URL, PB_ADMIN, PB_URL, SCANNER_SPOT_ID, SUPERADMIN_EMAILS } from './tests/env';
+import { existsSync } from 'node:fs';
 import { makeQrVideo } from './scripts/make-qr-video';
 
 /**
@@ -14,6 +15,8 @@ const reuse = !process.env.CI;
 
 // Fake camera for the scanner test: a video of the QR code printed for a known spot.
 const fakeCamera = makeQrVideo(`${APPRENANT_URL}/s/${SCANNER_SPOT_ID}`, join(dirname(fileURLToPath(import.meta.url)), '.cache', 'qr-spot.y4m'));
+// AR test camera: placeholder until ar.spec.ts writes the poster frame before each scan.
+if (!existsSync(AR_CAMERA_FILE)) makeQrVideo('placeholder', AR_CAMERA_FILE);
 
 export default defineConfig({
   testDir: './tests',
@@ -41,6 +44,17 @@ export default defineConfig({
       name: 'mobile-chrome',
       testMatch: /apprenant\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
+    },
+    {
+      name: 'mobile-ar',
+      testMatch: /ar\.spec\.ts/,
+      use: {
+        ...devices['Pixel 7'],
+        permissions: ['camera'],
+        launchOptions: {
+          args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${AR_CAMERA_FILE}`],
+        },
+      },
     },
     {
       name: 'mobile-camera',

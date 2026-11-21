@@ -15,6 +15,8 @@ declare module 'mind-ar/dist/mindar-image-three.prod.js' {
       missTolerance?: number;
     });
     renderer: THREE.WebGLRenderer;
+    /** CSS3D renderer (its <div> is appended to the container too). */
+    cssRenderer: { domElement: HTMLElement };
     scene: THREE.Scene;
     camera: THREE.Camera;
     /** Camera <video>, created by start(). */

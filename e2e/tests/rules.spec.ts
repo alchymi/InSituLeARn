@@ -464,7 +464,7 @@ test.describe('PocketBase API rules', () => {
 
         // PDFs open in the browser; ?download=1 forces the download
         expect((await fetch(anonClient().files.getUrl(pdf, pdf.document))).headers.get('content-disposition')).toMatch(/^inline/);
-        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document, { download: '1' }))).headers.get('content-disposition')).toMatch(/^attachment/);
+        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document, { download: true }))).headers.get('content-disposition')).toMatch(/^attachment/);
       } finally {
         await alice.pb.collection('ar_contents').delete(html.id);
         await alice.pb.collection('ar_contents').delete(pdf.id);

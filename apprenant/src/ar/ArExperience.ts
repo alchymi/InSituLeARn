@@ -210,6 +210,15 @@ export class ArExperience {
       this.mindar.renderer.domElement.removeEventListener('pointerdown', this.onTapHandler);
       this.onTapHandler = null;
     }
+    // MindARThree.stop() only removes its <video>. Its WebGL canvas and CSS layer stay in the
+    // container (which survives between scans): the last frame of this session — the previous
+    // target's contents — would show under the next session, and a WebGL context would leak.
+    try {
+      this.mindar.renderer.dispose();
+      this.mindar.renderer.forceContextLoss();
+    } catch { /* ignore */ }
+    this.mindar.renderer.domElement.remove();
+    this.mindar.cssRenderer?.domElement.remove();
   }
 
   /**
