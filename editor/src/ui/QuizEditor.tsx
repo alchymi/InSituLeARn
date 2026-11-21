@@ -24,6 +24,7 @@ interface Draft {
   intro: string;
   passPercent: number;
   isActive: boolean;
+  required: boolean;
   questions: QuizQuestion[];
 }
 
@@ -33,6 +34,7 @@ function draftOf(q: QuizRecord | null): Draft {
     intro: q?.intro ?? '',
     passPercent: q?.passPercent ?? 60,
     isActive: q?.isActive ?? true,
+    required: q?.required ?? false,
     questions: q?.questions?.length ? q.questions : [newQuestion()],
   };
 }
@@ -103,6 +105,7 @@ export function QuizEditor({ questId, targetId }: { questId: string; targetId: s
         intro: draft.intro.trim(),
         passPercent: Math.max(0, Math.min(100, Math.round(draft.passPercent))),
         isActive: draft.isActive,
+        required: draft.required,
         // Drop empty choices before saving
         questions: draft.questions.map((q) => ({
           ...q,
@@ -147,11 +150,22 @@ export function QuizEditor({ questId, targetId }: { questId: string; targetId: s
       <div className="space-y-4">
         <div className="flex items-center gap-3">
           <Badge color={draft.isActive ? 'emerald' : 'zinc'}>{draft.isActive ? 'quiz actif' : 'quiz désactivé'}</Badge>
+          <Badge color={draft.required ? 'amber' : 'zinc'}>{draft.required ? 'obligatoire' : 'facultatif'}</Badge>
           <label className="flex items-center gap-1.5 text-[12px] text-zinc-400 cursor-pointer ml-auto">
             <input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} className="accent-blue-500" />
             Proposé aux apprenants
           </label>
         </div>
+        <label className="flex items-start gap-2 text-[12px] text-zinc-300 cursor-pointer">
+          <input type="checkbox" checked={draft.required} onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
+                 className="accent-blue-500 mt-0.5" aria-describedby="quiz-required-help" />
+          <span>
+            Obligatoire pour terminer la quête
+            <span id="quiz-required-help" className="block text-[11px] text-zinc-500">
+              Décoché : quiz bonus, l'apprenant peut le passer sans bloquer sa progression.
+            </span>
+          </span>
+        </label>
 
         <div className="grid grid-cols-1 md:grid-cols-[1fr_140px] gap-3">
           <div>

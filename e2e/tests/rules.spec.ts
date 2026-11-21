@@ -297,7 +297,22 @@ test.describe('PocketBase API rules', () => {
       expect(JSON.stringify(quiz)).not.toMatch(/correct|explanation|On consigne/);
 
       const { items } = await anonClient().send(`/api/insitu/experiences/${aliceExp.experience.id}/quizzes`, { method: 'GET' });
-      expect(items).toEqual([{ id: quizId, spot: aliceExp.target.id, title: 'Quiz sécurité', questionCount: 2 }]);
+      expect(items).toEqual([{ id: quizId, spot: aliceExp.target.id, title: 'Quiz sécurité', questionCount: 2, required: false }]);
+    });
+
+    test('the required flag (optional by default) is public, the answers still are not', async () => {
+      const route = `/api/insitu/spots/${aliceExp.target.id}/quiz`;
+      expect((await anonClient().send(route, { method: 'GET' })).quiz.required).toBe(false);
+      await alice.pb.collection('quizzes').update(quizId, { required: true });
+      try {
+        const { quiz } = await anonClient().send(route, { method: 'GET' });
+        expect(quiz.required).toBe(true);
+        expect(JSON.stringify(quiz)).not.toMatch(/correct|explanation/);
+        const { items } = await anonClient().send(`/api/insitu/experiences/${aliceExp.experience.id}/quizzes`, { method: 'GET' });
+        expect(items[0].required).toBe(true);
+      } finally {
+        await alice.pb.collection('quizzes').update(quizId, { required: false });
+      }
     });
 
     test('a spot without quiz returns null; a draft quest is not reachable', async () => {

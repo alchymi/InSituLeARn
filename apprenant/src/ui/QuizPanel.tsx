@@ -70,6 +70,12 @@ export function QuizPanel({ spotId, slug, onResult }: { spotId: string; slug: st
       <div className="flex items-center gap-2 mb-1">
         <span className="text-[10px] uppercase tracking-wider text-blue-300 font-semibold">Quiz</span>
         <span className="text-[10px] text-zinc-500">· {total} question{total > 1 ? 's' : ''}</span>
+        <span data-testid="quiz-requirement"
+              className={`ml-auto text-[10px] font-medium px-2 py-0.5 rounded-full border ${
+                quiz.required ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-zinc-400'
+              }`}>
+          {quiz.required ? 'Obligatoire' : 'Facultatif'}
+        </span>
       </div>
 
       {step.kind === 'intro' && (

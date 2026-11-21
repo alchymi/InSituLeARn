@@ -31,7 +31,7 @@ async function fetchRecord(learnerId: string, experienceId: string): Promise<Pro
 }
 
 /** On quest load: if this device has a card, merge its server progress into the local one. */
-export async function pullProgress(experienceId: string, slug: string, totalSpots: number): Promise<ProgressState | null> {
+export async function pullProgress(experienceId: string, slug: string): Promise<ProgressState | null> {
   if (!loadCard()) return null;
   const card = await ensureLearner();
   const [remote, attempts] = await Promise.all([
@@ -54,7 +54,8 @@ export async function pullProgress(experienceId: string, slug: string, totalSpot
     ...local,
     discovered,
     quizzes,
-    completedAt: local.completedAt || remote?.completedAt || (discovered.length >= totalSpots ? new Date().toISOString() : undefined),
+    // Completion (spots + required quizzes) is stamped by the quest page once quiz info is known.
+    completedAt: local.completedAt || remote?.completedAt || undefined,
   };
   saveProgress(slug, merged);
   return merged;

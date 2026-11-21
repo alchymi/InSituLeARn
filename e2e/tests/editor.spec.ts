@@ -133,11 +133,13 @@ test.describe('editor (back-office)', () => {
     await editor.getByRole('button', { name: 'Enregistrer le quiz' }).click();
     await expect(editor.getByRole('alert')).toContainText('il faut au moins 2 réponses');
     await editor.getByLabel('Réponse 2 de la question 1').fill('Vert');
+    await editor.getByLabel('Obligatoire pour terminer la quête').check();
     await editor.getByRole('button', { name: 'Enregistrer le quiz' }).click();
     await expect(editor.getByRole('button', { name: 'Enregistré ✓' })).toBeVisible();
 
     const [saved] = await user.pb.collection('quizzes').getFullList({ filter: `target = "${spot.id}"` });
     expect(saved.questions[0].choices.map((c: { text: string; correct: boolean }) => [c.text, c.correct])).toEqual([['Rouge', true], ['Vert', false]]);
+    expect(saved.required).toBe(true);
 
     // A learner answers through the public route
     const learner = await newLearner();
@@ -147,6 +149,9 @@ test.describe('editor (back-office)', () => {
     await expect(page.getByTestId('stat-attempts')).toHaveText('1');
     await expect(page.getByTestId('learners-table')).toContainText(learner.code);
     await expect(page.getByTestId('quiz-stats')).toContainText('réussite 100 %');
+    await expect(page.getByTestId('quiz-stats')).toContainText('obligatoire');
+    // Quiz passed but the spot was never discovered → quest not completed
+    await expect(page.getByTestId('learner-complete')).toHaveText('non');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'CSV tentatives' }).click();
     expect((await download).suggestedFilename()).toMatch(/tentatives\.csv$/);

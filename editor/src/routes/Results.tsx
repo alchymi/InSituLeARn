@@ -9,6 +9,9 @@ interface LearnerRow {
   code: string;
   name: string;
   discovered: number;
+  /** Every active spot discovered and every required quiz passed. */
+  complete: boolean;
+  discoveredIds: Set<string>;
   /** quizId → best attempt */
   best: Record<string, { percent: number; passed: boolean }>;
   attempts: number;
@@ -43,14 +46,17 @@ export default function ResultsPage() {
 
   const { quest, targets, quizzes, attempts, progress } = data;
   const spotName = (targetId: string) => targets.find((t) => t.id === targetId)?.name ?? '—';
-  const totalSpots = targets.filter((t) => t.isActive).length;
+  const activeSpots = targets.filter((t) => t.isActive);
+  const totalSpots = activeSpots.length;
+  // Optional quizzes are a bonus: only required (active) quizzes on active spots gate completion.
+  const requiredQuizzes = quizzes.filter((q) => q.required && q.isActive && activeSpots.some((t) => t.id === q.target));
 
   // ── Learners: progress records + attempts, keyed by learner id
   const learners = new Map<string, LearnerRow>();
   const row = (lid: string) => {
     let r = learners.get(lid);
     if (!r) {
-      r = { id: lid, code: lid.slice(0, 9), name: '', discovered: 0, best: {}, attempts: 0, last: '' };
+      r = { id: lid, code: lid.slice(0, 9), name: '', discovered: 0, complete: false, discoveredIds: new Set(), best: {}, attempts: 0, last: '' };
       learners.set(lid, r);
     }
     return r;
@@ -59,7 +65,8 @@ export default function ResultsPage() {
     const r = row(p.learner);
     if (p.learnerCode) r.code = p.learnerCode;
     if (p.learnerName) r.name = p.learnerName;
-    r.discovered = (p.discovered ?? []).length;
+    r.discoveredIds = new Set(p.discovered ?? []);
+    r.discovered = activeSpots.filter((t) => r.discoveredIds.has(t.id)).length;
     if (p.updated > r.last) r.last = p.updated;
   }
   for (const a of attempts) {
@@ -72,7 +79,10 @@ export default function ResultsPage() {
     if (a.created > r.last) r.last = a.created;
   }
   const rows = [...learners.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
-  const completed = rows.filter((r) => totalSpots > 0 && r.discovered >= totalSpots).length;
+  for (const r of rows) {
+    r.complete = totalSpots > 0 && r.discovered >= totalSpots && requiredQuizzes.every((q) => r.best[q.id]?.passed);
+  }
+  const completed = rows.filter((r) => r.complete).length;
 
   // ── Per-quiz stats
   const quizStats = quizzes.map((q) => {
@@ -89,9 +99,10 @@ export default function ResultsPage() {
   });
 
   function exportLearners() {
-    const head = ['Code', 'Nom', 'Spots découverts', 'Spots au total', ...quizzes.map((q) => `Quiz ${spotName(q.target)} (%)`), 'Dernière activité'];
+    const head = ['Code', 'Nom', 'Parcours terminé', 'Spots découverts', 'Spots au total',
+      ...quizzes.map((q) => `Quiz ${spotName(q.target)}${q.required ? ' (obligatoire)' : ''} (%)`), 'Dernière activité'];
     const lines = rows.map((r) => [
-      r.code, r.name, r.discovered, totalSpots,
+      r.code, r.name, r.complete ? 'oui' : 'non', r.discovered, totalSpots,
       ...quizzes.map((q) => (r.best[q.id] ? r.best[q.id].percent : '')),
       r.last ? new Date(r.last).toLocaleString('fr-FR') : '',
     ]);
@@ -139,6 +150,7 @@ export default function ResultsPage() {
                 <div className="flex items-center gap-3 flex-wrap">
                   <p className="text-[14px] font-semibold">{s.quiz.title || 'Quiz'} <span className="text-zinc-500 font-normal">· {spotName(s.quiz.target)}</span></p>
                   {!s.quiz.isActive && <Badge>désactivé</Badge>}
+                  <Badge color={s.quiz.required ? 'amber' : 'zinc'}>{s.quiz.required ? 'obligatoire' : 'facultatif'}</Badge>
                   <p className="ml-auto text-[12px] text-zinc-400">
                     {s.attempts} tentative{s.attempts > 1 ? 's' : ''} · {s.people} apprenant{s.people > 1 ? 's' : ''} · moyenne {s.avg} % · réussite {s.passRate} %
                   </p>
@@ -168,7 +180,12 @@ export default function ResultsPage() {
                   <tr>
                     <th className="px-3 py-2 font-medium">Carte</th>
                     <th className="px-3 py-2 font-medium">Spots</th>
-                    {quizzes.map((q) => <th key={q.id} className="px-3 py-2 font-medium">Quiz · {spotName(q.target)}</th>)}
+                    {quizzes.map((q) => (
+                      <th key={q.id} className="px-3 py-2 font-medium">
+                        Quiz · {spotName(q.target)}{q.required && <span className="ml-1 text-amber-300" title="Obligatoire">*</span>}
+                      </th>
+                    ))}
+                    <th className="px-3 py-2 font-medium">Terminé</th>
                     <th className="px-3 py-2 font-medium">Dernière activité</th>
                   </tr>
                 </thead>
@@ -185,6 +202,9 @@ export default function ResultsPage() {
                           </td>
                         );
                       })}
+                      <td className="px-3 py-2" data-testid="learner-complete">
+                        {r.complete ? <span className="text-emerald-400">oui</span> : <span className="text-zinc-500">non</span>}
+                      </td>
                       <td className="px-3 py-2 text-zinc-500">{r.last ? new Date(r.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
                     </tr>
                   ))}

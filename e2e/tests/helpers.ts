@@ -220,9 +220,11 @@ export const SAMPLE_QUESTIONS = [
   },
 ];
 
-export async function seedQuiz(user: TestUser, experienceId: string, targetId: string, questions = SAMPLE_QUESTIONS) {
+export async function seedQuiz(
+  user: TestUser, experienceId: string, targetId: string, questions = SAMPLE_QUESTIONS, extra: Record<string, unknown> = {}
+) {
   return user.pb.collection('quizzes').create({
-    experience: experienceId, target: targetId, title: 'Quiz sécurité', questions, passPercent: 60, isActive: true,
+    experience: experienceId, target: targetId, title: 'Quiz sécurité', questions, passPercent: 60, isActive: true, ...extra,
   });
 }
 

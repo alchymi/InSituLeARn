@@ -119,14 +119,15 @@ test.describe('apprenant (public WebAR app)', () => {
     await deviceB.close();
   });
 
-  test('quiz after a spot: graded by the server, retake, best score kept', async ({ page }) => {
+  test('required quiz after a spot: graded by the server, blocks completion until passed, best score kept', async ({ page }) => {
     const author = await newUser('quiz-author');
     const { experience, spot } = await seedQrQuest(author, { title: 'Quête quiz', spotName: 'Armoire' });
-    await seedQuiz(author, experience.id, spot.id);
+    await seedQuiz(author, experience.id, spot.id, undefined, { required: true });
 
     await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
     const quiz = page.getByTestId('quiz-panel');
     await expect(quiz).toContainText('2 questions');
+    await expect(quiz.getByTestId('quiz-requirement')).toHaveText('Obligatoire');
     await quiz.getByRole('button', { name: 'Commencer le quiz' }).click();
 
     // 1st attempt: q1 right, q2 incomplete
@@ -141,8 +142,15 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(result).toContainText('Réponse attendue : Gants isolants, Écran facial');
     await expect(result).toContainText('Toujours consigner d’abord.');
 
-    // Retake: everything right
-    await result.getByRole('button', { name: 'Recommencer' }).click();
+    // The only spot is discovered, but the required quiz is failed → quest not completed yet
+    await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
+    await expect(page.getByTestId('quiz-summary')).toContainText('Quiz obligatoires : 0 / 1');
+    await expect(page.getByText('Complétée')).toHaveCount(0);
+
+    // Retake from the spot tile: everything right
+    await page.getByRole('button', { name: 'Ouvrir la fiche Armoire' }).click();
+    await expect(page.getByTestId('quiz-best')).toContainText('50 %');
+    await quiz.getByRole('button', { name: 'Refaire le quiz' }).click();
     await quiz.getByRole('radio', { name: 'On consigne' }).click();
     await quiz.getByRole('button', { name: 'Question suivante' }).click();
     await quiz.getByRole('checkbox', { name: 'Gants isolants' }).click();
@@ -150,16 +158,32 @@ test.describe('apprenant (public WebAR app)', () => {
     await quiz.getByRole('button', { name: 'Valider mes réponses' }).click();
     await expect(result).toContainText('100 %');
     await expect(result).toContainText('Quiz validé');
+    await expect(page.getByTestId('toast')).toContainText('Quête terminée');
 
-    // Landing: quiz badge + summary
+    // Landing: quiz badge + summary, quest completed
     await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
-    await expect(page.getByTestId('quiz-summary')).toContainText('1 / 1');
+    await expect(page.getByTestId('quiz-summary')).toContainText('Quiz obligatoires : 1 / 1');
     await expect(page.getByRole('button', { name: 'Ouvrir la fiche Armoire' })).toContainText('quiz ✓');
+    await expect(page.getByText('Complétée')).toBeVisible();
 
     // Both attempts stored server-side, attached to the learner card
     const attempts = await author.pb.collection('quiz_attempts').getFullList({ filter: `experience = "${experience.id}"`, sort: 'created' });
     expect(attempts.map((a) => a.percent)).toEqual([50, 100]);
     expect(attempts[0].learnerCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  });
+
+  test('an optional quiz is a bonus: the quest completes without it', async ({ page }) => {
+    const author = await newUser('bonus-author');
+    const { experience, spot } = await seedQrQuest(author, { title: 'Quête bonus', spotName: 'Atelier' });
+    await seedQuiz(author, experience.id, spot.id);
+
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    await expect(page.getByTestId('quiz-panel').getByTestId('quiz-requirement')).toHaveText('Facultatif');
+    await page.getByTestId('spot-sheet').getByRole('button', { name: 'Fermer la fiche' }).click();
+
+    await expect(page.getByText('Complétée')).toBeVisible();
+    await expect(page.getByTestId('quiz-summary')).toContainText('Quiz bonus : 0 / 1');
+    await expect(page.getByTestId('slot-quiz')).toHaveText('bonus');
   });
 
   test('the quest template and branding restyle the learner screens', async ({ page }) => {

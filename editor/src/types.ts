@@ -91,6 +91,8 @@ export type QuizRecord = RecordModel & {
   intro?: string;
   questions: QuizQuestion[] | null;
   passPercent?: number;
+  /** Must be passed to complete the quest (otherwise: optional bonus). */
+  required?: boolean;
   isActive: boolean;
 };
 

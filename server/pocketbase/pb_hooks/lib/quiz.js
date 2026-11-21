@@ -58,6 +58,7 @@ function publicView(quiz) {
     title: quiz.getString("title"),
     intro: quiz.getString("intro"),
     passPercent: quiz.getInt("passPercent"),
+    required: quiz.getBool("required"),
     questions: questionsOf(quiz).map((q) => ({
       id: q.id,
       text: q.text,

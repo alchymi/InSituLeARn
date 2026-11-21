@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
-import { loadProgress, markDiscovered, resetProgress, targetHues } from '../lib/progress';
+import { isQuestComplete, loadProgress, markDiscovered, resetProgress, stampCompletion, targetHues } from '../lib/progress';
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
 import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
 import { startQrScan } from '../lib/qrScan';
 import { pullProgress, pushProgress, resetServerProgress } from '../lib/progressSync';
 import { LearnerChip } from '../ui/LearnerChip';
 import { QuizPanel } from '../ui/QuizPanel';
-import { fetchQuestQuizzes } from '../lib/quiz';
+import { fetchQuestQuizzes, type QuestQuizInfo } from '../lib/quiz';
 import { resolveTheme, type ResolvedTheme } from '../lib/themes';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
@@ -60,10 +60,10 @@ export default function ExperiencePage() {
   const [sheetSpot, setSheetSpot] = useState<TargetRecord | null>(null);
   const [foundSpot, setFoundSpot] = useState<TargetRecord | null>(null);
   const [debugSnap, setDebugSnap] = useState<DebugSnapshot[]>([]);
-  /** Spots with a quiz → number of questions. */
-  const [quizSpots, setQuizSpots] = useState<Record<string, number>>({});
+  /** Spots with a quiz → question count + required flag (null until fetched). */
+  const [quizSpots, setQuizSpots] = useState<Record<string, QuestQuizInfo> | null>(null);
   /** Bumped when local progress changes outside `discovered` (quiz results) to refresh the grid. */
-  const [, setProgressVersion] = useState(0);
+  const [progressVersion, setProgressVersion] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const arRef = useRef<ArExperience | null>(null);
@@ -79,6 +79,12 @@ export default function ExperiencePage() {
     [data]
   );
   const canRunAr = !!data?.experience.compiledTargets && imageSpots.some(Boolean);
+  const spotIds = useMemo(() => data?.targets.map((t) => t.id) ?? [], [data]);
+  /** Spots whose quiz must be passed to complete the quest (optional quizzes don't count). */
+  const requiredQuizSpots = useMemo(
+    () => Object.entries(quizSpots ?? {}).filter(([id, q]) => q.required && spotIds.includes(id)).map(([id]) => id),
+    [quizSpots, spotIds]
+  );
   const theme = useMemo(() => resolveTheme(data?.experience.theme, data?.experience.brandColor), [data]);
   useThemeChrome(theme, data?.experience.title);
 
@@ -117,12 +123,12 @@ export default function ExperiencePage() {
         setDiscovered(new Set(loadProgress(slug).discovered));
         setPhase('landing');
         // Card on this device → merge its server-side progress (restored on another phone…)
-        pullProgress(exp.id, slug, targetsList.items.length)
+        pullProgress(exp.id, slug)
           .then((merged) => { if (merged && !cancelled) setDiscovered(new Set(merged.discovered)); })
           .catch(() => { /* offline: local progress only */ });
         fetchQuestQuizzes(exp.id)
           .then((q) => { if (!cancelled) setQuizSpots(q); })
-          .catch(() => { /* no quiz info: badges hidden */ });
+          .catch(() => { if (!cancelled) setQuizSpots({}); /* no quiz info: badges hidden */ });
         // Warm up the AR engine while the user reads the landing screen (only if AR is used).
         if (exp.compiledTargets && targetsList.items.some((t) => spotKind(t) === 'image')) {
           loadArEngine().catch(() => { /* surfaced again on startScan */ });
@@ -149,7 +155,7 @@ export default function ExperiencePage() {
     const progress = loadProgress(slug);
     const firstTime = !progress.discovered.includes(spot.id);
     if (firstTime) {
-      const next = markDiscovered(slug, spot.id, current.targets.length);
+      const next = markDiscovered(slug, spot.id);
       setDiscovered(new Set(next.discovered));
       // Creates the learner card on the first discovery, then keeps the server copy in sync.
       pushProgress(current.experience.id, slug).catch((err) => console.warn('[progress] sync failed', err));
@@ -160,6 +166,16 @@ export default function ExperiencePage() {
       showToast({ tone: 'success', title: 'Nouveau découvert', text: spot.name });
     }
   }, [slug, showToast]);
+
+  // Quest completion = every spot discovered + every required quiz passed. Stamped once, when
+  // the quiz info is known (otherwise a required quiz could be skipped by a fast learner).
+  useEffect(() => {
+    if (!slug || !data || quizSpots === null) return;
+    if (stampCompletion(slug, spotIds, requiredQuizSpots)) {
+      showToast({ tone: 'success', title: 'Quête terminée', text: 'Bravo, tu as tout validé !' }, 4000);
+      pushProgress(data.experience.id, slug).catch((err) => console.warn('[progress] sync failed', err));
+    }
+  }, [slug, data, quizSpots, spotIds, requiredQuizSpots, discovered, progressVersion, showToast]);
 
   // Deep link from a printed QR scanned with the phone's own camera: /e/<slug>?spot=<id>
   useEffect(() => {
@@ -320,11 +336,11 @@ export default function ExperiencePage() {
           experience={data.experience}
           targets={data.targets}
           discovered={discovered}
-          completed={!!loadProgress(slug || '').completedAt}
+          completed={isQuestComplete(loadProgress(slug || ''), spotIds, requiredQuizSpots)}
           onStart={startScan}
           onReset={handleReset}
           onOpenSpot={setSheetSpot}
-          quizSpots={quizSpots}
+          quizSpots={quizSpots ?? {}}
         />
       )}
       {phase === 'starting' && (
@@ -473,7 +489,7 @@ function LandingView({
   onOpenSpot,
   quizSpots,
 }: {
-  quizSpots: Record<string, number>;
+  quizSpots: Record<string, QuestQuizInfo>;
   slug: string;
   experience: ExperienceRecord;
   targets: TargetRecord[];
@@ -487,8 +503,10 @@ function LandingView({
   const total = targets.length;
   const pct = total > 0 ? (count / total) * 100 : 0;
   const quizResults = loadProgress(slug).quizzes ?? {};
-  const quizTotal = Object.keys(quizSpots).length;
-  const quizPassed = Object.keys(quizSpots).filter((id) => quizResults[id]?.passed).length;
+  const quizIds = Object.keys(quizSpots).filter((id) => targets.some((t) => t.id === id));
+  const requiredIds = quizIds.filter((id) => quizSpots[id].required);
+  const optionalIds = quizIds.filter((id) => !quizSpots[id].required);
+  const passedOf = (ids: string[]) => ids.filter((id) => quizResults[id]?.passed).length;
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgb(var(--t-accent) / 0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), rgb(var(--t-bg))' }}>
@@ -541,9 +559,15 @@ function LandingView({
           <div className="mt-3 h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
             <div className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
-          {quizTotal > 0 && (
+          {quizIds.length > 0 && (
             <p className="mt-2 text-[11px] text-zinc-500" data-testid="quiz-summary">
-              Quiz validés : <span className="text-zinc-300 font-medium">{quizPassed} / {quizTotal}</span>
+              {requiredIds.length > 0 && (
+                <>Quiz obligatoires : <span className="text-zinc-300 font-medium">{passedOf(requiredIds)} / {requiredIds.length}</span></>
+              )}
+              {requiredIds.length > 0 && optionalIds.length > 0 && <span className="mx-1.5">·</span>}
+              {optionalIds.length > 0 && (
+                <>Quiz bonus : <span className="text-zinc-300 font-medium">{passedOf(optionalIds)} / {optionalIds.length}</span></>
+              )}
             </p>
           )}
         </div>
@@ -558,7 +582,7 @@ function LandingView({
           <div className="mt-7 grid grid-cols-3 gap-3">
             {targets.map((t) => (
               <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)}
-                    quiz={quizSpots[t.id] ? (quizResults[t.id]?.passed ? 'passed' : 'todo') : null} />
+                    quiz={quizSpots[t.id] ? { required: quizSpots[t.id].required, passed: !!quizResults[t.id]?.passed } : null} />
             ))}
           </div>
         )}
@@ -577,7 +601,7 @@ function LandingView({
 }
 
 function Slot({ slug, target, unlocked, onOpen, quiz }: {
-  slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void; quiz: 'todo' | 'passed' | null;
+  slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void; quiz: { required: boolean; passed: boolean } | null;
 }) {
   const isQr = spotKind(target) === 'qr';
   if (unlocked) {
@@ -606,10 +630,11 @@ function Slot({ slug, target, unlocked, onOpen, quiz }: {
           </svg>
         </div>
         {quiz ? (
-          <div className={`absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full backdrop-blur-sm border ${
-            quiz === 'passed' ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-200' : 'bg-blue-500/30 border-blue-400/40 text-blue-100'
+          <div data-testid="slot-quiz" className={`absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full backdrop-blur-sm border ${
+            quiz.passed ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
+              : quiz.required ? 'bg-blue-500/30 border-blue-400/40 text-blue-100' : 'bg-black/35 border-white/15 text-white/75'
           }`}>
-            {quiz === 'passed' ? 'quiz ✓' : 'quiz'}
+            {quiz.required ? 'quiz' : 'bonus'}{quiz.passed ? ' ✓' : ''}
           </div>
         ) : polaroid && (
           <div className="absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider text-white/60 font-medium px-1.5 py-0.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">

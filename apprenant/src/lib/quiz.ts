@@ -8,6 +8,8 @@ export interface PublicQuiz {
   title: string;
   intro: string;
   passPercent: number;
+  /** Required quizzes must be passed to complete the quest; optional ones are a bonus. */
+  required: boolean;
   questions: Array<{ id: string; text: string; multiple: boolean; choices: Array<{ id: string; text: string }> }>;
 }
 
@@ -28,12 +30,17 @@ export async function fetchSpotQuiz(spotId: string): Promise<PublicQuiz | null> 
   return res.quiz;
 }
 
-/** Spots of a quest that have a quiz → { spotId: questionCount }. */
-export async function fetchQuestQuizzes(experienceId: string): Promise<Record<string, number>> {
-  const res = await pb.send<{ items: Array<{ spot: string; questionCount: number }> }>(
+export interface QuestQuizInfo {
+  questionCount: number;
+  required: boolean;
+}
+
+/** Spots of a quest that have a quiz → { spotId: { questionCount, required } }. */
+export async function fetchQuestQuizzes(experienceId: string): Promise<Record<string, QuestQuizInfo>> {
+  const res = await pb.send<{ items: Array<{ spot: string; questionCount: number; required?: boolean }> }>(
     `/api/insitu/experiences/${encodeURIComponent(experienceId)}/quizzes`, { method: 'GET' }
   );
-  return Object.fromEntries(res.items.map((i) => [i.spot, i.questionCount]));
+  return Object.fromEntries(res.items.map((i) => [i.spot, { questionCount: i.questionCount, required: !!i.required }]));
 }
 
 /** Submit answers — graded by the server. Creates the learner card if needed. */

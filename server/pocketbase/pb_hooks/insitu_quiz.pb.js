@@ -30,7 +30,10 @@ routerAdd("GET", "/api/insitu/experiences/:id/quizzes", (c) => {
   const lib = require(`${__hooks}/lib/quiz.js`);
   const quizzes = $app.dao().findRecordsByFilter("quizzes", "experience = {:e} && isActive = true", "", 500, 0, { e: exp.id });
   return c.json(200, {
-    items: quizzes.map((q) => ({ id: q.id, spot: q.getString("target"), title: q.getString("title"), questionCount: lib.questionsOf(q).length })),
+    items: quizzes.map((q) => ({
+      id: q.id, spot: q.getString("target"), title: q.getString("title"),
+      questionCount: lib.questionsOf(q).length, required: q.getBool("required"),
+    })),
   });
 });
 

@@ -31,16 +31,32 @@ export function saveProgress(slug: string, state: ProgressState) {
   } catch { /* quota / private mode */ }
 }
 
-export function markDiscovered(slug: string, targetId: string, totalTargets: number): ProgressState {
+export function markDiscovered(slug: string, targetId: string): ProgressState {
   const current = loadProgress(slug);
   if (current.discovered.includes(targetId)) return current;
   const next: ProgressState = {
     ...current,
     discovered: [...current.discovered, targetId],
   };
-  if (next.discovered.length >= totalTargets && !next.completedAt) {
-    next.completedAt = new Date().toISOString();
-  }
+  saveProgress(slug, next);
+  return next;
+}
+
+/**
+ * A quest is complete when every active spot is discovered and every REQUIRED quiz is passed
+ * (optional quizzes never block completion).
+ */
+export function isQuestComplete(state: ProgressState, spotIds: string[], requiredQuizSpots: string[]): boolean {
+  if (spotIds.length === 0) return false;
+  const found = new Set(state.discovered);
+  return spotIds.every((id) => found.has(id)) && requiredQuizSpots.every((id) => state.quizzes?.[id]?.passed);
+}
+
+/** Stamp `completedAt` the first time the quest is complete. Returns the new state, or null if unchanged. */
+export function stampCompletion(slug: string, spotIds: string[], requiredQuizSpots: string[]): ProgressState | null {
+  const current = loadProgress(slug);
+  if (current.completedAt || !isQuestComplete(current, spotIds, requiredQuizSpots)) return null;
+  const next = { ...current, completedAt: new Date().toISOString() };
   saveProgress(slug, next);
   return next;
 }
