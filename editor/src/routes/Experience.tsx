@@ -213,16 +213,18 @@ export default function ExperiencePage() {
         <Card>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label>Titre</Label>
+              <Label htmlFor="quest-title">Titre</Label>
               <Input
+                id="quest-title"
                 defaultValue={quest.title}
                 onBlur={(e) => { if (e.target.value !== quest.title) updateQuest.mutate({ title: e.target.value }); }}
               />
             </div>
             <div>
-              <Label>Slug · URL publique</Label>
+              <Label htmlFor="quest-slug">Slug · URL publique</Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id="quest-slug"
                   defaultValue={quest.slug}
                   onBlur={(e) => { if (e.target.value !== quest.slug) updateQuest.mutate({ slug: e.target.value }); }}
                   className="font-mono"
@@ -233,8 +235,9 @@ export default function ExperiencePage() {
               )}
             </div>
             <div>
-              <Label>Mode parcours</Label>
+              <Label htmlFor="quest-mode">Mode parcours</Label>
               <Select
+                id="quest-mode"
                 defaultValue={quest.navigationMode}
                 onChange={(e) => updateQuest.mutate({ navigationMode: e.target.value as ExperienceRecord['navigationMode'] })}
               >
@@ -243,8 +246,9 @@ export default function ExperiencePage() {
               </Select>
             </div>
             <div>
-              <Label>Description</Label>
+              <Label htmlFor="quest-description">Description</Label>
               <Input
+                id="quest-description"
                 defaultValue={quest.description || ''}
                 placeholder="Décris brièvement la quête"
                 onBlur={(e) => { if (e.target.value !== (quest.description || '')) updateQuest.mutate({ description: e.target.value }); }}

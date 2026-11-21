@@ -1,0 +1,66 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 963 >>
+stream
+BT
+56 770 Td
+18 TL
+/F2 22 Tf
+(Fiche technique — Microscope électronique à balayage) Tj T* T*
+/F1 11 Tf
+(Document de démonstration InSitu AR — contenu d’exemple, non contractuel.) Tj T*
+() Tj T*
+T*
+/F2 13 Tf
+(Principe) Tj T*
+/F1 11 Tf
+(Un faisceau d’électrons balaie la surface de l’échantillon ; les électrons secondaires émis) Tj T*
+(forment une image du relief, avec un grossissement bien supérieur au microscope optique.) Tj T*
+T*
+/F2 13 Tf
+(Préparation des échantillons) Tj T*
+/F1 11 Tf
+(- Échantillons secs et propres, fixés sur un plot avec un adhésif conducteur.) Tj T*
+(- Matériaux isolants : métallisation \(or ou carbone\) pour éviter les effets de charge.) Tj T*
+T*
+/F2 13 Tf
+(Bonnes pratiques) Tj T*
+/F1 11 Tf
+(- Manipuler les plots avec des gants non poudrés et des pinces.) Tj T*
+(- Respecter les temps de mise sous vide de la chambre.) Tj T*
+(- Consigner chaque session dans le cahier d’utilisation.) Tj T*
+ET
+0.067 0.094 0.153 rg
+0 812 595 30 re f
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000354 00000 n 
+0000000456 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1470
+%%EOF

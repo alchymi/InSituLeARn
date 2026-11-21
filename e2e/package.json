@@ -9,7 +9,11 @@
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
-    "install-browsers": "playwright install chromium"
+    "install-browsers": "playwright install chromium",
+    "tutorials:capture": "playwright test -c playwright.tutorials.config.ts",
+    "tutorials:voice": "node tutorials/tts.mjs",
+    "tutorials:render": "python tutorials/render.py",
+    "tutorials": "pnpm tutorials:capture && pnpm tutorials:voice && pnpm tutorials:render"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
