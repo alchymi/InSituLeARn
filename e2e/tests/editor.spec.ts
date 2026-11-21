@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { APPRENANT_URL, EDITOR_URL } from './env';
-import { loginEditor, newLearner, newUser, seedExperience, seedQrQuest, uid } from './helpers';
+import { PDF_TINY, PNG_1x1, loginEditor, newLearner, newUser, seedExperience, seedQrQuest, uid } from './helpers';
 
 test.describe('editor (back-office)', () => {
   test('redirects anonymous visitors to the login page', async ({ page }) => {
@@ -212,6 +212,95 @@ test.describe('editor (back-office)', () => {
       const q = await user.pb.collection('experiences').getOne(experience.id);
       return [q.theme, q.brandColor, q.brandName];
     }).toEqual(['atelier', '#E11D48', 'Atelier Formation Nord']);
+  });
+
+  test('médiathèque: import files, list the files of my quests, reuse one in a content', async ({ page }) => {
+    const user = await newUser('media-lib');
+    const { experience, spot } = await seedQrQuest(user, {
+      published: false, title: 'Quête médias', spotName: 'Atelier',
+      contents: [
+        { type: 'image', title: 'Schéma de la machine', file: { data: PNG_1x1, name: 'schema.png', type: 'image/png' } },
+        { type: 'document', title: 'Notice', placement: 'fiche', document: { data: PDF_TINY, name: 'notice.pdf', type: 'application/pdf' } },
+      ],
+    });
+    await loginEditor(page, user);
+    await page.getByRole('link', { name: 'Médias', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Médiathèque' })).toBeVisible();
+
+    // Files already used in my quests are listed, with where they are used
+    const cards = page.getByTestId('media-card');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.filter({ hasText: 'Notice' })).toContainText('Quête médias › Atelier');
+    await page.getByRole('button', { name: /^Documents · 1/ }).click();
+    await expect(cards).toHaveCount(1);
+    await page.getByRole('button', { name: /^Tous/ }).click();
+
+    // Import into my library
+    await page.getByLabel('Importer des fichiers').setInputFiles({ name: 'logo-labo.png', mimeType: 'image/png', buffer: PNG_1x1 });
+    await expect(cards).toHaveCount(3);
+    await page.getByRole('radio', { name: 'Ma bibliothèque' }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('logo-labo');
+
+    // Reuse it in a new image content (copied into the content)
+    await page.goto(`${EDITOR_URL}/quests/${experience.id}/targets/${spot.id}`);
+    await page.getByRole('button', { name: 'Ajouter un contenu' }).click();
+    await page.getByLabel('Type').selectOption('image');
+    await page.getByLabel('Titre (optionnel)').fill('Logo du labo');
+    await page.getByRole('button', { name: 'Choisir dans la médiathèque' }).click();
+    const picker = page.getByTestId('media-picker');
+    await expect(picker.getByRole('button', { name: /^Utiliser/ })).toHaveCount(2); // images only: library + schema
+    await picker.getByRole('button', { name: 'Utiliser logo-labo' }).click();
+    await expect(picker).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByTestId('content-row').filter({ hasText: 'Logo du labo' })).toBeVisible();
+    const [created] = await user.pb.collection('ar_contents').getFullList({ filter: `title = "Logo du labo"` });
+    expect(created.media).toMatch(/^logo_labo_\w{10}\.png$/);
+  });
+
+  test('paramètres: profile, defaults applied to new quests, password change', async ({ page }) => {
+    const user = await newUser('settings');
+    await loginEditor(page, user);
+    await page.getByRole('link', { name: 'Paramètres' }).click();
+
+    const profile = page.getByTestId('settings-profile');
+    await profile.getByLabel('Nom affiché').fill('Claire Formatrice');
+    await profile.getByRole('button', { name: 'Enregistrer le profil' }).click();
+    await expect(profile.getByRole('status')).toHaveText('Profil enregistré.');
+    await expect(page.locator('aside')).toContainText('Claire Formatrice');
+
+    const defaults = page.getByTestId('settings-defaults');
+    await defaults.getByLabel('Modèle apprenant').selectOption('list');
+    await defaults.getByLabel('Nom de l’organisation').fill('Labo Démo');
+    await defaults.getByLabel(/^Logo/).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1x1 });
+    await defaults.getByRole('button', { name: 'Enregistrer les valeurs par défaut' }).click();
+    await expect(defaults.getByRole('status')).toContainText('prochaines quêtes');
+
+    // A new quest picks up the defaults (logo copied)
+    await page.getByRole('link', { name: 'Mes quêtes' }).click();
+    await page.getByRole('button', { name: 'Nouvelle quête' }).click();
+    await page.getByLabel('Titre de la quête').fill('Quête avec défauts');
+    await page.getByLabel('Titre de la quête').press('Enter');
+    await expect(page).toHaveURL(/\/quests\/[a-z0-9]+$/);
+    const questId = page.url().split('/').pop()!;
+    const quest = await user.pb.collection('experiences').getOne(questId);
+    expect([quest.theme, quest.brandName, !!quest.logo]).toEqual(['list', 'Labo Démo', true]);
+
+    // Password change: wrong current password refused, then OK, then usable to sign in
+    await page.getByRole('link', { name: 'Paramètres' }).click();
+    const pwd = page.getByTestId('settings-password');
+    await pwd.getByLabel('Mot de passe actuel').fill('pas-le-bon-mdp');
+    await pwd.getByLabel('Nouveau mot de passe').fill('nouveau-mdp-456');
+    await pwd.getByLabel('Confirmation').fill('nouveau-mdp-456');
+    await pwd.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    await expect(pwd.getByRole('alert')).toHaveText('Mot de passe actuel incorrect.');
+    await pwd.getByLabel('Mot de passe actuel').fill(user.password);
+    await pwd.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    await expect(pwd.getByRole('status')).toHaveText('Mot de passe modifié.');
+    await expect(page.getByTestId('settings-linked')).toContainText('Aucun compte SSO lié');
+
+    await page.getByRole('button', { name: 'Se déconnecter' }).click();
+    await loginEditor(page, { ...user, password: 'nouveau-mdp-456' });
   });
 
   test('login page does not pull the 3D / AR bundles', async ({ page }) => {

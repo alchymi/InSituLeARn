@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { pb } from '../lib/pb';
+import { pb, pbFileUrl } from '../lib/pb';
+import { documentName } from '../lib/media';
 import { useAuth } from '../stores/auth';
 import type { ExperienceRecord } from '../types';
 import { Badge, Button, Card, EmptyState, FieldError, Input, Label, Spinner } from '../ui';
@@ -170,14 +171,25 @@ function NewQuestForm({ onCreated }: { onCreated: () => void }) {
       const suffix = randomSlug(6);
       const slug = base ? `${base}-${suffix}` : randomSlug(10);
 
-      return pb.collection('experiences').create({
-        title: values.title,
-        slug,
-        status: 'draft',
-        navigationMode: 'free',
-        isPublic: false,
-        createdBy: user!.id,
-      });
+      // Identity defaults from Paramètres (template, brand colour / name, logo copied over)
+      const form = new FormData();
+      form.append('title', values.title);
+      form.append('slug', slug);
+      form.append('status', 'draft');
+      form.append('navigationMode', 'free');
+      form.append('isPublic', 'false');
+      form.append('createdBy', user!.id);
+      if (user!.defaultTheme) form.append('theme', user!.defaultTheme);
+      if (user!.defaultBrandColor) form.append('brandColor', user!.defaultBrandColor);
+      if (user!.defaultBrandName) form.append('brandName', user!.defaultBrandName);
+      if (user!.defaultLogo) {
+        const res = await fetch(pbFileUrl(user!, user!.defaultLogo));
+        if (res.ok) {
+          const blob = await res.blob();
+          form.append('logo', new File([blob], documentName(user!.defaultLogo), { type: blob.type }));
+        }
+      }
+      return pb.collection('experiences').create<ExperienceRecord>(form);
     },
     onSuccess: (rec) => {
       queryClient.invalidateQueries({ queryKey: ['experiences'] });

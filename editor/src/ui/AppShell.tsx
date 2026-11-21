@@ -2,6 +2,7 @@ import { type PropsWithChildren } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { isSuperAdmin, useAuth } from '../stores/auth';
 import { Logo } from './index';
+import { pbFileUrl } from '../lib/pb';
 
 export function AppShell({ children }: PropsWithChildren) {
   const user = useAuth((s) => s.user);
@@ -26,13 +27,13 @@ export function AppShell({ children }: PropsWithChildren) {
         <nav className="space-y-0.5 flex-1">
           <NavItem to="/" icon={GridIcon}>Mes quêtes</NavItem>
           {isSuperAdmin(user) && <NavItem to="/admin" icon={ShieldIcon}>Administration</NavItem>}
-          <NavItem to="/medias" icon={ImageIcon} disabled>Médias</NavItem>
-          <NavItem to="/settings" icon={GearIcon} disabled>Paramètres</NavItem>
+          <NavItem to="/medias" icon={ImageIcon}>Médias</NavItem>
+          <NavItem to="/settings" icon={GearIcon}>Paramètres</NavItem>
         </nav>
 
         <div className="rounded-lg p-2.5 hover:bg-white/[0.04] flex items-center gap-2 cursor-pointer" onClick={handleLogout} title="Se déconnecter">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center text-[11px] font-semibold">
-            {initials}
+          <div className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center text-[11px] font-semibold">
+            {user?.avatar ? <img src={pbFileUrl(user, user.avatar, { thumb: '100x100' })} alt="" className="w-full h-full object-cover" /> : initials}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[12px] font-medium truncate">{user?.name || user?.email}</p>

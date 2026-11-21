@@ -14,6 +14,8 @@ const TargetPage = lazy(() => import('./routes/Target'));
 const PrintQrPage = lazy(() => import('./routes/PrintQr'));
 const ResultsPage = lazy(() => import('./routes/Results'));
 const AdminPage = lazy(() => import('./routes/Admin'));
+const MediasPage = lazy(() => import('./routes/Medias'));
+const SettingsPage = lazy(() => import('./routes/Settings'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +66,8 @@ export default function App() {
             <Route path="quests/:id/targets/:targetId" element={<TargetPage />} />
             <Route path="quests/:id/results" element={<ResultsPage />} />
             <Route path="admin" element={<AdminPage />} />
+            <Route path="medias" element={<MediasPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
 
           {/* Printable sheet: authenticated, but without the app chrome */}

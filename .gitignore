@@ -35,3 +35,7 @@ playwright-report/
 
 # Style packs / brand assets dropped locally (third-party images, logos, fonts — not redistributable)
 /template/
+
+# Local API keys — never commit
+tocken.git
+*.key

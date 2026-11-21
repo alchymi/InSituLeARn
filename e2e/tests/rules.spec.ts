@@ -478,6 +478,43 @@ test.describe('PocketBase API rules', () => {
     });
   });
 
+  test.describe('media library and editor defaults', () => {
+    const libraryForm = (owner: string, name = 'notice.pdf') => {
+      const form = new FormData();
+      form.append('owner', owner);
+      form.append('title', 'Notice');
+      form.append('file', new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' }), name);
+      return form;
+    };
+
+    test('a library is private to its owner', async () => {
+      const item = await alice.pb.collection('library').create(libraryForm(alice.id));
+      try {
+        expect((await alice.pb.collection('library').getFullList()).map((i) => i.id)).toContain(item.id);
+        expect(await mallory.pb.collection('library').getFullList()).toHaveLength(0);
+        expect(await anonClient().collection('library').getFullList()).toHaveLength(0);
+        await expectRejected(mallory.pb.collection('library').getOne(item.id));
+        await expectRejected(mallory.pb.collection('library').update(item.id, { title: 'piraté' }));
+        await expectRejected(mallory.pb.collection('library').delete(item.id));
+        // Nobody can file an item under someone else's name, or hand theirs over
+        await expectRejected(mallory.pb.collection('library').create(libraryForm(alice.id)));
+        await expectRejected(alice.pb.collection('library').update(item.id, { owner: mallory.id }));
+        const learner = await newLearner();
+        await expectRejected(learner.pb.collection('library').create(libraryForm(learner.id)));
+      } finally {
+        await alice.pb.collection('library').delete(item.id);
+      }
+    });
+
+    test('an editor sets their own quest defaults (validated), nobody else can', async () => {
+      const updated = await alice.pb.collection('users').update(alice.id, { defaultTheme: 'list', defaultBrandColor: '#005282', defaultBrandName: 'Labo' });
+      expect([updated.defaultTheme, updated.defaultBrandColor, updated.defaultBrandName]).toEqual(['list', '#005282', 'Labo']);
+      await expectRejected(alice.pb.collection('users').update(alice.id, { defaultBrandColor: 'rouge' }));
+      await expectRejected(alice.pb.collection('users').update(alice.id, { defaultTheme: '<script>' }));
+      await expectRejected(mallory.pb.collection('users').update(alice.id, { defaultBrandName: 'Mallory' }));
+    });
+  });
+
   test.describe('legitimate editor operations keep working', () => {
     test('owner updates content fields, including resending the same relations', async () => {
       const updated = await alice.pb.collection('ar_contents').update(aliceExp.content.id, {

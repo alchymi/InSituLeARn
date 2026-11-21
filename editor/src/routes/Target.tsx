@@ -11,6 +11,8 @@ import { getConfig } from '../lib/config';
 import { spotKind, spotUrl } from '../lib/spots';
 import { QrCode } from '../ui/QrCode';
 import { QuizEditor } from '../ui/QuizEditor';
+import { MediaPicker } from '../ui/MediaPicker';
+import type { MediaKind } from '../lib/mediaLibrary';
 
 export default function TargetPage() {
   const { id: questId, targetId } = useParams<{ id: string; targetId: string }>();
@@ -323,6 +325,15 @@ const FILE_FIELD: Partial<Record<ArContentType, 'media' | 'model3d' | 'document'
   document: 'document',
 };
 
+/** Media library kinds a content type can reuse. */
+const PICKER_KINDS: Partial<Record<ArContentType, MediaKind[]>> = {
+  image: ['image'],
+  video: ['video'],
+  audio: ['audio'],
+  model3d: ['model3d'],
+  document: ['document', 'image', 'video', 'audio', 'model3d'],
+};
+
 /** Types whose source can be either an uploaded file or a link. */
 const LINK_OR_FILE = new Set<ArContentType>(['video', 'audio', 'document']);
 
@@ -471,6 +482,7 @@ function ContentFields({
   idPrefix: string;
 }) {
   const { type } = draft;
+  const [picking, setPicking] = useState(false);
   const fileField = FILE_FIELD[type];
   const currentFileName = existing && fileField ? existing[fileField] : '';
   const showFile = fileField && (!LINK_OR_FILE.has(type) || draft.source === 'file');
@@ -546,13 +558,22 @@ function ContentFields({
               : type === 'document' ? 'Fichier (PDF, Word, Excel, PowerPoint, ZIP… 50 Mo max)' : 'Fichier GLB'}
             {currentFileName && <> · actuel : <code className="font-mono text-[11px]">{currentFileName}</code></>}
           </Label>
-          <input
-            id={`${idPrefix}-file`}
-            type="file"
-            accept={FILE_ACCEPT[type]}
-            onChange={(e) => setDraft({ file: e.target.files?.[0] || null, removeFile: false })}
-            className="block w-full text-[12px] text-zinc-400 file:mr-3 file:h-9 file:px-3 file:rounded-md file:border file:border-white/10 file:bg-white/[0.04] file:text-zinc-200 file:text-[12px] file:font-medium file:cursor-pointer hover:file:bg-white/[0.08]"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              id={`${idPrefix}-file`}
+              type="file"
+              accept={FILE_ACCEPT[type]}
+              onChange={(e) => setDraft({ file: e.target.files?.[0] || null, removeFile: false })}
+              className="block flex-1 min-w-0 text-[12px] text-zinc-400 file:mr-3 file:h-9 file:px-3 file:rounded-md file:border file:border-white/10 file:bg-white/[0.04] file:text-zinc-200 file:text-[12px] file:font-medium file:cursor-pointer hover:file:bg-white/[0.08]"
+            />
+            {PICKER_KINDS[type] && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setPicking(true)}>Choisir dans la médiathèque</Button>
+            )}
+          </div>
+          {picking && PICKER_KINDS[type] && (
+            <MediaPicker accept={PICKER_KINDS[type]!} onClose={() => setPicking(false)}
+                         onPick={(file) => setDraft({ file, removeFile: false })} />
+          )}
           {draft.file && <p className="mt-1 text-[11px] text-zinc-500">{draft.file.name} · {(draft.file.size / 1024).toFixed(0)} Ko</p>}
           {!draft.file && currentFileName && (
             <label className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer">

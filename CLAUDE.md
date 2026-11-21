@@ -116,6 +116,11 @@ Un quiz par spot (`quizzes`, migration `1700000007`), proposé en bas de la fich
 - Page **Résultats** de l'éditeur (`/quests/:id/results`) : apprenants (code de carte, aucune donnée perso), spots découverts, meilleur score par quiz, taux de réussite par question, exports CSV (`;` + BOM pour Excel FR).
 - **Hooks JSVM 0.22** : chaque handler s'exécute dans un contexte isolé → les helpers partagés se chargent **dans** le handler via ``require(`${__hooks}/lib/quiz.js`)`` (fichiers sans suffixe `.pb.js` = non chargés comme hooks). Lire un champ json : `JSON.parse(record.getString("champ"))`. Les hooks sont copiés dans l'image Docker **et** montés par docker-compose (`--hooksDir=/pb/pb_hooks`), et chargés par le harness e2e.
 
+## Médiathèque et paramètres de l'éditeur (migration `1700000012`)
+
+- **Médias** (`editor/src/routes/Medias.tsx`, `lib/mediaLibrary.ts`) : bibliothèque perso (`library`, privée au propriétaire — super admins en lecture/suppression ; tout type, 50 Mo) + tous les fichiers déjà utilisés dans les quêtes de l'éditeur (contenus, fiches, images AR, logos). Réutilisation par **copie** (`mediaToFile` télécharge puis ré-uploade) via `MediaPicker` (« Choisir dans la médiathèque » dans le formulaire de contenu) : supprimer un fichier de la bibliothèque ne casse aucune quête.
+- **Paramètres** (`routes/Settings.tsx`) : profil (nom, avatar), mot de passe (`oldPassword` puis ré-authentification, le jeton étant invalidé), comptes SSO liés (`listExternalAuths` / délier), identité par défaut des **nouvelles** quêtes (`users.defaultTheme/defaultBrandColor/defaultBrandName/defaultLogo`, appliquée par `Dashboard.tsx`, logo copié).
+
 ## Modèles (thèmes) et identité visuelle côté apprenant
 
 - Modèles **définis dans le code** : `THEMES` dans `src/lib/themes.ts` (dupliqué éditeur ↔ apprenant). Ajouter un modèle = ajouter une entrée, **sans migration** (`experiences.theme` est un texte libre ; id inconnu → modèle par défaut `nuit`). Par quête aussi : `brandColor` (`#RRGGBB`, remplace l'accent), `brandName`, `logo` (migration `1700000009`). Choix + aperçu téléphone dans l'éditeur (`editor/src/ui/AppearanceCard.tsx`).

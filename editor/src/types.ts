@@ -6,6 +6,18 @@ export type UserRecord = RecordModel & {
   role?: 'admin' | 'editor' | '';
   avatar?: string;
   verified?: boolean;
+  /** Identity applied to new quests (Paramètres). */
+  defaultTheme?: string;
+  defaultBrandColor?: string;
+  defaultBrandName?: string;
+  defaultLogo?: string;
+};
+
+/** Personal media library item (Médias). */
+export type LibraryRecord = RecordModel & {
+  owner: string;
+  title?: string;
+  file: string;
 };
 
 export type ExperienceStatus = 'draft' | 'published' | 'archived';
