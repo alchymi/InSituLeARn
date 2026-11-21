@@ -32,3 +32,6 @@ pnpm-debug.log*
 # Test artifacts
 coverage/
 playwright-report/
+
+# Style packs / brand assets dropped locally (third-party images, logos, fonts — not redistributable)
+/template/

@@ -198,6 +198,9 @@ test.describe('editor (back-office)', () => {
     const preview = card.getByTestId('theme-preview');
     await expect(preview).toHaveAttribute('data-accent', '#3B82F6'); // default "Nuit"
 
+    await card.getByRole('radio', { name: 'LIST' }).click();
+    await expect(preview).toHaveAttribute('data-accent', '#111827');
+    await expect(preview.getByTestId('preview-title')).toHaveCSS('font-family', /Bebas Neue/);
     await card.getByRole('radio', { name: 'Atelier' }).click();
     await expect(preview).toHaveAttribute('data-accent', '#F59E0B');
     await card.getByLabel('Couleur de marque').fill('#E11D48');

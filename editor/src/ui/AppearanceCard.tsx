@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { pb, pbFileUrl } from '../lib/pb';
-import { DEFAULT_THEME, HEX_RE, THEMES, resolveTheme, type ResolvedTheme } from '../lib/themes';
+import { DEFAULT_THEME, HEX_RE, THEMES, fontStack, resolveTheme, themeFontsHref, type ResolvedTheme } from '../lib/themes';
 import type { ExperienceRecord } from '../types';
 import { Button, Card, Input, Label } from './index';
 
@@ -124,17 +124,29 @@ export function AppearanceCard({ quest }: { quest: ExperienceRecord }) {
 /** Miniature of the learner landing screen, drawn with the resolved theme colours. */
 function PhonePreview({ theme, title, brandName, logoUrl }: { theme: ResolvedTheme; title: string; brandName: string; logoUrl: string }) {
   const c = theme.def.colors;
+  const { def } = theme;
+  // Load the template's web fonts so the preview matches the learner app
+  useEffect(() => {
+    const href = themeFontsHref(def);
+    if (!href || document.querySelector(`link[data-theme-fonts="${def.id}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.themeFonts = def.id;
+    document.head.appendChild(link);
+  }, [def]);
   return (
     <div className="shrink-0 self-center" data-testid="theme-preview" data-accent={theme.accent}>
       <div className="w-[200px] h-[400px] rounded-[28px] border-[6px] border-zinc-800 overflow-hidden flex flex-col"
-           style={{ background: `radial-gradient(circle at 50% 22%, ${theme.accent}33, transparent 55%), ${c.bg}`, color: c.fg,
-                    fontFamily: theme.def.font === 'Nunito' ? 'Nunito, Inter, sans-serif' : 'Inter, sans-serif' }}>
+           style={{ background: def.flat ? c.bg : `radial-gradient(circle at 50% 22%, ${theme.accent}33, transparent 55%), ${c.bg}`, color: c.fg,
+                    fontFamily: fontStack(def.font) }}>
         <div className="px-3 pt-4 flex items-center gap-1.5 h-9">
           {logoUrl && <img src={logoUrl} alt="" className="h-5 max-w-[60px] object-contain" />}
           <span className="text-[9px] font-semibold truncate" style={{ color: c.fg2 }}>{brandName || 'In Situ AR'}</span>
         </div>
         <div className="px-3 flex-1">
-          <p className="text-[17px] font-semibold leading-tight mt-2">{title}</p>
+          <p className={`mt-2 leading-tight ${def.displayFont ? 'text-[20px] tracking-wide' : 'text-[17px] font-semibold'}`}
+             style={def.displayFont ? { fontFamily: fontStack(def.displayFont) } : undefined} data-testid="preview-title">{title}</p>
           <div className="mt-3 h-[3px] rounded-full overflow-hidden" style={{ background: `${c.fg}14` }}>
             <div className="h-full w-1/3" style={{ background: theme.accent }} />
           </div>

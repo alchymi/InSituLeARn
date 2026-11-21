@@ -15,7 +15,12 @@ export interface ThemeDef {
   description: string;
   /** Light themes: camera views and media overlays still use the dark palette. */
   light: boolean;
-  font: 'Inter' | 'Nunito';
+  /** Body font. */
+  font: ThemeFont;
+  /** Display font for the big titles (quest title, score); body font otherwise. */
+  displayFont?: ThemeFont;
+  /** Flat look: no decorative gradients (background glow, progress bar). */
+  flat?: boolean;
   colors: {
     bg: string;
     surface: string;
@@ -29,6 +34,33 @@ export interface ThemeDef {
     muted3: string;
     accent: string;
   };
+}
+
+export type ThemeFont = 'Inter' | 'Nunito' | 'PT Sans' | 'Bebas Neue';
+
+const FONT_STACKS: Record<ThemeFont, string> = {
+  Inter: "'Inter', system-ui, -apple-system, sans-serif",
+  Nunito: "'Nunito', 'Inter', system-ui, sans-serif",
+  'PT Sans': "'PT Sans', 'Inter', system-ui, sans-serif",
+  'Bebas Neue': "'Bebas Neue', 'PT Sans', Impact, 'Arial Narrow', sans-serif",
+};
+
+/** Google Fonts families (OFL) — Inter is already loaded by index.html. */
+const FONT_QUERY: Partial<Record<ThemeFont, string>> = {
+  Nunito: 'family=Nunito:wght@400;600;700;800',
+  'PT Sans': 'family=PT+Sans:ital,wght@0,400;0,700;1,400',
+  'Bebas Neue': 'family=Bebas+Neue',
+};
+
+export function fontStack(font: ThemeFont): string {
+  return FONT_STACKS[font];
+}
+
+/** Stylesheet URL for the template's web fonts, or null when it only uses Inter. */
+export function themeFontsHref(def: ThemeDef): string | null {
+  const families = [def.font, def.displayFont].filter((f): f is ThemeFont => !!f && !!FONT_QUERY[f]);
+  if (families.length === 0) return null;
+  return `https://fonts.googleapis.com/css2?${[...new Set(families)].map((f) => FONT_QUERY[f]).join('&')}&display=swap`;
 }
 
 export const DEFAULT_THEME = 'nuit';
@@ -57,6 +89,13 @@ export const THEMES: ThemeDef[] = [
   {
     id: 'ludique', name: 'Ludique', description: 'Violet et typographie arrondie — jeunes publics.', light: false, font: 'Nunito',
     colors: { bg: '#140B1F', surface: '#1C1029', elevated: '#251636', fg: '#FDF4FF', fg2: '#EBD9F2', muted: '#BBA3C7', muted2: '#8B7399', muted3: '#644F72', accent: '#D946EF' },
+  },
+  {
+    // From the LIST style pack (list.lu, 2026-11-21): white, black text, #111827 actions,
+    // greys 100/200/500/600, PT Sans + Bebas Neue titles, flat (no gradients).
+    id: 'list', name: 'LIST', description: 'Blanc et encre, titres Bebas Neue — charte du LIST.', light: true,
+    font: 'PT Sans', displayFont: 'Bebas Neue', flat: true,
+    colors: { bg: '#FFFFFF', surface: '#F9F9F9', elevated: '#E9E9E9', fg: '#000000', fg2: '#111827', muted: '#5D606D', muted2: '#787878', muted3: '#AFAFAF', accent: '#111827' },
   },
 ];
 
@@ -129,7 +168,8 @@ export function resolveTheme(themeId?: string | null, brandColor?: string | null
       '--t-accent-soft': rgb(def.light ? mix(accent, '#000000', 0.15) : mix(accent, '#FFFFFF', 0.3)),
       '--t-accent-strong': rgb(mix(accent, '#000000', 0.18)),
       '--t-accent-fg': rgb(readableOn(accent)),
-      '--t-font': def.font === 'Nunito' ? "'Nunito', 'Inter', system-ui, sans-serif" : "'Inter', system-ui, -apple-system, sans-serif",
+      '--t-font': FONT_STACKS[def.font],
+      '--t-font-display': FONT_STACKS[def.displayFont ?? def.font],
     },
   };
 }

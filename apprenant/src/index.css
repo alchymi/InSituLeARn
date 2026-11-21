@@ -24,6 +24,16 @@
   --t-accent-strong: 37 99 235;
   --t-accent-fg: 255 255 255;
   --t-font: 'Inter', system-ui, -apple-system, sans-serif;
+  --t-font-display: var(--t-font);
+}
+
+/* Templates with a display font (e.g. "list": Bebas Neue) — big titles only. Bebas has a
+   single weight: no synthetic bold, positive tracking. Beats .font-semibold by specificity. */
+[data-display-font] .heading-tighter {
+  font-family: var(--t-font-display);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
 }
 
 @layer base {

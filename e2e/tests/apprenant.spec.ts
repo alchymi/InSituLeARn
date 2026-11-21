@@ -272,6 +272,21 @@ test.describe('apprenant (public WebAR app)', () => {
     await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('background-color', 'rgb(245, 158, 11)');
     await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('color', 'rgb(11, 11, 15)');
 
+    // "LIST": white, flat, PT Sans body + Bebas Neue title, #111827 actions
+    const list = await seedQrQuest(author, { title: 'Quête LIST', experience: { theme: 'list' } });
+    await page.goto(`${APPRENANT_URL}/e/${list.experience.slug}`);
+    const listRoot = page.getByTestId('quest-root');
+    await expect(listRoot).toHaveAttribute('data-theme', 'list');
+    await expect(listRoot).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(listRoot).toHaveCSS('font-family', /PT Sans/);
+    const listTitle = page.getByRole('heading', { name: 'Quête LIST' });
+    await expect(listTitle).toHaveCSS('font-family', /Bebas Neue/);
+    await expect(listTitle).toHaveCSS('font-weight', '400');
+    await expect(listTitle).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+    await expect(page.getByRole('button', { name: 'Scanner' })).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(page.locator('link[data-theme-fonts="list"]')).toHaveAttribute('href', /Bebas\+Neue.*PT\+Sans|PT\+Sans.*Bebas\+Neue/);
+
     // Unknown template id → default theme, no crash
     const unknown = await seedQrQuest(author, { title: 'Quête future', experience: { theme: 'pas-encore-livre' } });
     await page.goto(`${APPRENANT_URL}/e/${unknown.experience.slug}`);

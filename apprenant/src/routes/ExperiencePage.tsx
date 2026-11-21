@@ -9,7 +9,7 @@ import { pullProgress, pushProgress, resetServerProgress } from '../lib/progress
 import { LearnerChip } from '../ui/LearnerChip';
 import { QuizPanel } from '../ui/QuizPanel';
 import { fetchQuestQuizzes, type QuestQuizInfo } from '../lib/quiz';
-import { resolveTheme, type ResolvedTheme } from '../lib/themes';
+import { resolveTheme, themeFontsHref, type ResolvedTheme } from '../lib/themes';
 import type { ArExperience, DebugSnapshot, TrackingState } from '../ar/ArExperience';
 import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
@@ -338,7 +338,7 @@ export default function ExperiencePage() {
   // ─── Render by phase ────────────────────────────────────────
   return (
     <div className="relative h-full w-full overflow-hidden bg-base text-zinc-100 font-sans" style={theme.vars as React.CSSProperties}
-         data-theme={theme.def.id} data-testid="quest-root">
+         data-theme={theme.def.id} data-display-font={theme.def.displayFont ? '' : undefined} data-testid="quest-root">
       {/* AR canvas mount point — kept mounted across phases, transparent until AR runs */}
       <div ref={containerRef} className={`ar-container ${cameraOn && scanMode === 'ar' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
 
@@ -367,6 +367,7 @@ export default function ExperiencePage() {
           onOpenSpot={setSheetSpot}
           onOpenFiche={setFicheSpot}
           ficheCounts={ficheCounts}
+          flat={!!theme.def.flat}
           quizSpots={quizSpots ?? {}}
         />
       )}
@@ -420,11 +421,12 @@ function useThemeChrome(theme: ResolvedTheme, title?: string) {
     if (meta) meta.content = `rgb(${theme.vars['--t-bg']})`;
     const previousTitle = document.title;
     if (title) document.title = title;
-    if (theme.def.font === 'Nunito' && !document.getElementById('font-nunito')) {
+    const fonts = themeFontsHref(theme.def);
+    if (fonts && !document.querySelector(`link[data-theme-fonts="${theme.def.id}"]`)) {
       const link = document.createElement('link');
-      link.id = 'font-nunito';
       link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap';
+      link.href = fonts;
+      link.dataset.themeFonts = theme.def.id;
       document.head.appendChild(link);
     }
     return () => {
@@ -519,8 +521,10 @@ function LandingView({
   onOpenSpot,
   onOpenFiche,
   ficheCounts,
+  flat,
   quizSpots,
 }: {
+  flat: boolean;
   onOpenFiche: (spot: TargetRecord) => void;
   ficheCounts: Record<string, number>;
   quizSpots: Record<string, QuestQuizInfo>;
@@ -543,7 +547,7 @@ function LandingView({
   const passedOf = (ids: string[]) => ids.filter((id) => quizResults[id]?.passed).length;
 
   return (
-    <div className="absolute inset-0 z-20 flex flex-col" style={{ background: 'radial-gradient(circle at 50% 25%, rgb(var(--t-accent) / 0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), rgb(var(--t-bg))' }}>
+    <div className="absolute inset-0 z-20 flex flex-col" style={{ background: flat ? 'rgb(var(--t-bg))' : 'radial-gradient(circle at 50% 25%, rgb(var(--t-accent) / 0.20), transparent 55%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.10), transparent 50%), rgb(var(--t-bg))' }}>
       <header className="pt-12 px-6 pb-4 flex items-center justify-between" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)' }}>
         {experience.logo || experience.brandName ? (
           <div className="flex items-center gap-2 min-w-0" data-testid="quest-brand">
@@ -591,7 +595,7 @@ function LandingView({
             )}
           </div>
           <div className="mt-3 h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
+            <div className={`h-full transition-all duration-500 ${flat ? 'bg-blue-500' : 'bg-gradient-to-r from-blue-500 to-emerald-500'}`} style={{ width: `${pct}%` }} />
           </div>
           {quizIds.length > 0 && (
             <p className="mt-2 text-[11px] text-zinc-500" data-testid="quiz-summary">
@@ -615,7 +619,7 @@ function LandingView({
         {total > 0 && (
           <div className="mt-7 grid grid-cols-3 gap-3">
             {targets.map((t) => (
-              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)}
+              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)} flat={flat}
                     quiz={quizSpots[t.id] ? { required: quizSpots[t.id].required, passed: !!quizResults[t.id]?.passed } : null} />
             ))}
           </div>
@@ -679,8 +683,10 @@ function FicheCollection({ targets, discovered, counts, onOpen }: {
   );
 }
 
-function Slot({ slug, target, unlocked, onOpen, quiz }: {
+function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
   slug: string; target: TargetRecord; unlocked: boolean; onOpen: () => void; quiz: { required: boolean; passed: boolean } | null;
+  /** Flat templates: plain tiles instead of gradients. */
+  flat: boolean;
 }) {
   const isQr = spotKind(target) === 'qr';
   if (unlocked) {
@@ -695,7 +701,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz }: {
         {thumb ? (
           <img src={thumb} alt={target.name} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/25 to-emerald-500/20 flex items-center justify-center">
+          <div className={`absolute inset-0 flex items-center justify-center ${flat ? 'bg-blue-500' : 'bg-gradient-to-br from-blue-500/25 to-emerald-500/20'}`}>
             <QrGlyph className="w-9 h-9 text-white/70" />
           </div>
         )}
@@ -721,6 +727,19 @@ function Slot({ slug, target, unlocked, onOpen, quiz }: {
           </div>
         )}
       </button>
+    );
+  }
+  if (flat) {
+    return (
+      <div className="relative aspect-square rounded-2xl bg-elevated flex items-center justify-center text-zinc-600"
+           aria-label={isQr ? 'Spot QR à découvrir' : 'Spot AR à découvrir'}>
+        {isQr ? <QrGlyph className="w-5 h-5" /> : (
+          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        )}
+      </div>
     );
   }
   const h = targetHues(target.id);
