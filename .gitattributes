@@ -1,3 +1,8 @@
+# Shell scripts must stay LF — they run inside Linux containers.
+# Avoids "not found" on the shebang when checked out on Windows (CRLF).
+*.sh text eol=lf
+docker-entrypoint.sh text eol=lf
+
 # Binary assets: never convert line endings (PDF xref offsets, compiled MindAR targets, 3D models)
 *.pdf binary
 *.mind binary
