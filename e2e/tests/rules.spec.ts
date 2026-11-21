@@ -437,6 +437,47 @@ test.describe('PocketBase API rules', () => {
     });
   });
 
+  test.describe('collectible info sheet (fiche) and documents', () => {
+    test('any file type is accepted as a document, readable publicly, but never served inline as a page', async () => {
+      const upload = async (name: string, type: string, body: string) => {
+        const form = new FormData();
+        form.append('experience', aliceExp.experience.id);
+        form.append('target', aliceExp.target.id);
+        form.append('type', 'document');
+        form.append('placement', 'fiche');
+        form.append('isVisible', 'true');
+        form.append('document', new Blob([body], { type }), name);
+        return alice.pb.collection('ar_contents').create(form);
+      };
+      const html = await upload('page.html', 'text/html', '<script>alert(document.domain)</script>');
+      const pdf = await upload('procedure.pdf', 'application/pdf', '%PDF-1.4\n%%EOF');
+      try {
+        const pub = await anonClient().collection('ar_contents').getOne(html.id);
+        expect(pub.placement).toBe('fiche');
+        expect(pub.document).toMatch(/^page_\w{10}\.html$/);
+
+        // Uploaded HTML / SVG must not run on the PocketBase origin (it hosts the admin dashboard)
+        const served = await fetch(anonClient().files.getUrl(html, html.document));
+        expect(served.status).toBe(200);
+        expect(served.headers.get('content-disposition')).toMatch(/^attachment/);
+        expect(served.headers.get('content-security-policy')).toContain('sandbox');
+
+        // PDFs open in the browser; ?download=1 forces the download
+        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document))).headers.get('content-disposition')).toMatch(/^inline/);
+        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document, { download: '1' }))).headers.get('content-disposition')).toMatch(/^attachment/);
+      } finally {
+        await alice.pb.collection('ar_contents').delete(html.id);
+        await alice.pb.collection('ar_contents').delete(pdf.id);
+      }
+    });
+
+    test('an unknown placement is refused', async () => {
+      await expectRejected(alice.pb.collection('ar_contents').create({
+        experience: aliceExp.experience.id, target: aliceExp.target.id, type: 'text', body: 'x', isVisible: true, placement: 'ailleurs',
+      }));
+    });
+  });
+
   test.describe('legitimate editor operations keep working', () => {
     test('owner updates content fields, including resending the same relations', async () => {
       const updated = await alice.pb.collection('ar_contents').update(aliceExp.content.id, {

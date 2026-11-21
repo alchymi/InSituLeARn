@@ -17,6 +17,19 @@ export function contentMediaUrl(content: ArContentRecord): string | null {
   return isHttpUrl(content.embedUrl) ? content.embedUrl : null;
 }
 
+/** Uploaded document (open in a new tab), else its external link. */
+export function contentDocumentUrl(content: ArContentRecord): string | null {
+  if (content.document) return pbFileUrl(content, content.document);
+  return isHttpUrl(content.embedUrl) ? content.embedUrl : null;
+}
+
+/** Same file, served as an attachment (PocketBase `?download=1`). Null for links. */
+export function contentDownloadUrl(content: ArContentRecord): string | null {
+  return content.document ? pbFileUrl(content, content.document, { download: '1' }) : null;
+}
+
+export const isFicheItem = (c: ArContentRecord) => c.placement === 'fiche';
+
 export type ExperienceStatus = 'draft' | 'published' | 'archived';
 export type NavigationMode = 'free' | 'sequential';
 
@@ -53,7 +66,7 @@ export interface TargetRecord extends RecordModel {
   isActive: boolean;
 }
 
-export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio';
+export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio' | 'document';
 
 export interface ArContentRecord extends RecordModel {
   experience: string;
@@ -63,7 +76,11 @@ export interface ArContentRecord extends RecordModel {
   body?: string;
   media?: string;
   model3d?: string;
+  /** Any file (type "document"). */
+  document?: string;
   embedUrl?: string;
+  /** '' / 'scene' = shown on the spot; 'fiche' = item of the spot's collectible info sheet. */
+  placement?: '' | 'scene' | 'fiche';
   positionX: number;
   positionY: number;
   positionZ: number;

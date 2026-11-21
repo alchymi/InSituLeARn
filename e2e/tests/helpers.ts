@@ -156,13 +156,20 @@ export async function newLearner(): Promise<TestLearner> {
 }
 
 export interface ContentSeed {
-  type: 'text' | 'info' | 'image' | 'video' | 'audio' | 'model3d' | 'embed';
+  type: 'text' | 'info' | 'image' | 'video' | 'audio' | 'model3d' | 'embed' | 'document';
   title?: string;
   body?: string;
   embedUrl?: string;
   /** Uploaded into `media`. */
   file?: { data: Buffer; name: string; type: string };
+  /** Uploaded into `document` (type "document", any file). */
+  document?: { data: Buffer; name: string; type: string };
+  /** 'fiche' = item of the spot's collectible info sheet. */
+  placement?: 'scene' | 'fiche';
 }
+
+/** Minimal PDF — served inline by PocketBase (the browser's viewer opens it). */
+export const PDF_TINY = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
 /** A quest made only of QR spots (no AR image, no .mind) — what the editor produces for QR-only quests. */
 export async function seedQrQuest(
@@ -204,6 +211,8 @@ export async function seedQrQuest(
     if (c.body) form.append('body', c.body);
     if (c.embedUrl) form.append('embedUrl', c.embedUrl);
     if (c.file) form.append('media', new Blob([c.file.data], { type: c.file.type }), c.file.name);
+    if (c.document) form.append('document', new Blob([c.document.data], { type: c.document.type }), c.document.name);
+    if (c.placement) form.append('placement', c.placement);
     contents.push(await user.pb.collection('ar_contents').create(form));
   }
   return { experience, spot, contents };

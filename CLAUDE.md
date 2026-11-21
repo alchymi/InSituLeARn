@@ -79,6 +79,15 @@ Un **spot** = un enregistrement `targets`. `targets.kind` (migration `1700000005
 - **Un seul bouton « Scanner »** côté apprenant : si la quête a des spots image compilés → MindAR, et les QR sont lus **dans le même flux caméra** (`arRef.current.video`) ; sinon → caméra simple (`QrCamera.tsx`). Détection : `BarcodeDetector` natif si dispo, sinon `jsqr` chargé à la demande (`src/lib/qrScan.ts`). Un QR scanné avec l'appareil photo natif du téléphone ouvre directement `/s/<id>` (pas besoin de l'app).
 - Interprétation d'un QR : `parseScan` (`src/lib/spots.ts`, dupliqué) — seul le **chemin** compte (le QR peut avoir été imprimé avec un autre hostname du même déploiement), ids validés.
 
+### Fiche à collecter (migration `1700000011`)
+
+Chaque spot (image ou QR) peut donner une **fiche** : les `ar_contents` avec `placement = 'fiche'` (vide / `scene` = contenu du spot). Tous les types sont permis, plus `document` (n'importe quel fichier dans le champ `document`, 50 Mo, **ou** un lien dans `embedUrl`).
+
+- Les éléments de fiche ne vont **jamais** dans la scène AR (filtrés avant `ArExperience`, et exclus de la vue « Visuel » de l'éditeur). Éditeur : section « Fiche à collecter » de la page spot (`AddContentForm placement="fiche"`), déplaçable via « Emplacement ».
+- Apprenant : fiche collectée à la découverte (toast), affichée après les contenus dans `SpotSheet`, collection « Mes fiches » sur la page de quête (`mode="fiche"`) et **sur la carte** (`/carte`, `lib/fiches.ts`, lue depuis `learner_progress`), qui rouvre via `/e/<slug>?fiche=<spotId>` (n'ouvre qu'une fiche déjà collectée, ne débloque rien).
+- Documents : `DocumentItem` (`MediaOverlays.tsx`) — « Ouvrir » (nouvel onglet) et « Télécharger » (`?download=1`). PocketBase sert en **pièce jointe + CSP `sandbox`** tout type hors de sa liste inline (HTML, SVG… ne s'exécutent jamais sur l'origine PB, qui héberge le tableau de bord admin) — vérifié par `rules.spec.ts`. PB normalise le nom stocké (`fiche-technique.docx` → `fiche_technique_<10 car.>.docx`) ; `documentName()` retire le suffixe.
+- La « collecte » est une mécanique côté client : les fiches des quêtes publiées restent lisibles par l'API publique, comme les autres contenus (ne pas y mettre de documents confidentiels).
+
 ## Authentification des éditeurs (agnostique) et super admins
 
 - **Aucun code spécifique à un fournisseur** : `editor/src/routes/Auth.tsx` affiche ce que PocketBase déclare via `listAuthMethods()` — un bouton par fournisseur OAuth2/OIDC activé dans le tableau de bord (Authentik, Keycloak, Entra ID, Google…) et le formulaire mot de passe seulement s'il est activé. Guide : [docs/SSO-Authentik.md](docs/SSO-Authentik.md). La popup SSO est ouverte **synchroniquement** dans le clic (sinon Safari/iOS la bloque), puis pointée par `urlCallback`.
@@ -134,7 +143,7 @@ Hiérarchie **réelle, plus plate que le PRD** : `users → experiences → targ
 Points clés :
 - `experiences.slug` (unique, `^[a-z0-9][a-z0-9-]*$`) = identifiant public dans `/e/:slug`.
 - `experiences.compiledTargets` = le `.mind` mergé runtime (voir ci-dessus).
-- `ar_contents.type` ∈ `text | image | model3d | embed | info | video | audio`. Le type `info` a **remplacé `h5p`** (migration `1700000002`) : il stocke du HTML riche (Quill) dans `body`, rendu en carte AR. Tout H5P est abandonné.
+- `ar_contents.type` ∈ `text | image | model3d | embed | info | video | audio | document` (`document` + `placement` : voir « Fiche à collecter »). Le type `info` a **remplacé `h5p`** (migration `1700000002`) : il stocke du HTML riche (Quill) dans `body`, rendu en carte AR. Tout H5P est abandonné.
   - `embed` = **iframe** (n'importe quelle page web, libellé « Iframe » dans l'UI ; valeur stockée inchangée).
   - `video` / `audio` (migration `1700000004`) : source = fichier uploadé dans `media` **ou** lien dans `embedUrl` (jamais les deux — le formulaire vide l'autre). Liens vidéo normalisés par `parseVideoUrl` (`src/lib/media.ts`, dupliqué) : YouTube → `youtube-nocookie`, Vimeo, Dailymotion, PeerTube, fichier direct.
   - Rendu AR : `video` fichier = texture vidéo sur la cible (tap = lecture/pause, pause auto quand la cible est perdue) ; `video` lien, `audio`, `embed` = marqueurs tappables (`src/ar/markers.ts`, dupliqué) ; `model3d` tappable → visionneuse GLB (`src/ar/GlbViewer.tsx`, chargée en lazy). Les overlays (iframe, lecteur, barre audio, visionneuse) sont dans `apprenant/src/ui/MediaOverlays.tsx`.

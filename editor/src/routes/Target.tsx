@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pb, pbFileUrl } from '../lib/pb';
@@ -6,7 +6,7 @@ import type { ArContentRecord, ArContentType, TargetRecord } from '../types';
 import { Badge, Button, Card, EmptyState, Input, Label, Select, Spinner, Textarea } from '../ui';
 import { QuillEditor } from '../ui/QuillEditor';
 import { VisualEditor } from '../ar/VisualEditor';
-import { AUDIO_FILE_RE, isHttpUrl, parseVideoUrl } from '../lib/media';
+import { AUDIO_FILE_RE, documentName, isHttpUrl, parseVideoUrl } from '../lib/media';
 import { getConfig } from '../lib/config';
 import { spotKind, spotUrl } from '../lib/spots';
 import { QrCode } from '../ui/QrCode';
@@ -60,6 +60,9 @@ export default function TargetPage() {
 
   const sourceUrl = target.sourceImage ? pbFileUrl(target, target.sourceImage) : '';
   const isQr = spotKind(target) === 'qr';
+  // On the spot (AR scene / QR sheet) vs. the collectible info sheet ("fiche")
+  const sceneContents = contents?.filter((c) => c.placement !== 'fiche');
+  const ficheContents = contents?.filter((c) => c.placement === 'fiche');
   const currentView = isQr ? 'list' : view; // QR spots show their contents as a 2D sheet: no 3D layout
 
   return (
@@ -148,22 +151,22 @@ export default function TargetPage() {
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[18px] font-semibold heading-tight">{isQr ? 'Contenus de la fiche' : 'Contenus AR'}</h2>
-              <span className="text-[12px] text-zinc-500">{contents?.length ?? 0}</span>
+              <h2 className="text-[18px] font-semibold heading-tight">{isQr ? 'Contenus du spot' : 'Contenus AR'}</h2>
+              <span className="text-[12px] text-zinc-500">{sceneContents?.length ?? 0}</span>
             </div>
             {!isQr && <ViewToggle view={view} setView={setView} />}
           </div>
 
           {currentView === 'list' && (
             <>
-              <AddContentForm questId={questId!} targetId={targetId!} />
+              <AddContentForm questId={questId!} targetId={targetId!} placement="scene" />
 
               {cLoading && (
                 <div className="mt-4 flex items-center gap-2 text-zinc-500 text-[13px]">
                   <Spinner className="w-4 h-4" /> Chargement…
                 </div>
               )}
-              {contents && contents.length === 0 && (
+              {sceneContents && sceneContents.length === 0 && (
                 <div className="mt-4">
                   <EmptyState
                     title="Pas encore de contenu"
@@ -171,9 +174,9 @@ export default function TargetPage() {
                   />
                 </div>
               )}
-              {contents && contents.length > 0 && (
+              {sceneContents && sceneContents.length > 0 && (
                 <div className="mt-4 space-y-2">
-                  {contents.map((c) =>
+                  {sceneContents.map((c) =>
                     editingId === c.id
                       ? <EditContentForm
                           key={c.id}
@@ -191,7 +194,7 @@ export default function TargetPage() {
             </>
           )}
 
-          {currentView === 'visual' && contents && contents.length === 0 && (
+          {currentView === 'visual' && sceneContents && sceneContents.length === 0 && (
             <div className="mt-4">
               <EmptyState
                 title="Pas encore de contenu à positionner"
@@ -200,12 +203,33 @@ export default function TargetPage() {
             </div>
           )}
 
-          {currentView === 'visual' && contents && contents.length > 0 && (
+          {currentView === 'visual' && sceneContents && sceneContents.length > 0 && (
             <VisualEditor
               target={target}
-              contents={contents}
+              contents={sceneContents}
               onContentChanged={() => queryClient.invalidateQueries({ queryKey: ['contents', targetId] })}
             />
+          )}
+        </section>
+
+        <section data-testid="fiche-section">
+          <div className="flex items-center gap-3 mb-1">
+            <h2 className="text-[18px] font-semibold heading-tight">Fiche à collecter</h2>
+            <span className="text-[12px] text-zinc-500">{ficheContents?.length ?? 0}</span>
+          </div>
+          <p className="text-[12px] text-zinc-500 mb-3 max-w-2xl">
+            Optionnelle. L'apprenant la récupère dans sa collection en découvrant le spot et peut la rouvrir à tout moment :
+            documents (PDF, Word, Excel, PowerPoint, ZIP…), liens, images, vidéos, sons, cartes info.
+          </p>
+          <AddContentForm questId={questId!} targetId={targetId!} placement="fiche" />
+          {ficheContents && ficheContents.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {ficheContents.map((c) =>
+                editingId === c.id
+                  ? <EditContentForm key={c.id} content={c} onClose={() => setEditingId(null)} />
+                  : <ContentRow key={c.id} content={c} onEdit={() => setEditingId(c.id)} />
+              )}
+            </div>
           )}
         </section>
 
@@ -260,7 +284,7 @@ function ViewToggle({ view, setView }: { view: 'list' | 'visual'; setView: (v: '
 
 // ─── Content types ────────────────────────────────────────────
 
-const TYPE_ORDER: ArContentType[] = ['text', 'info', 'image', 'video', 'audio', 'model3d', 'embed'];
+const TYPE_ORDER: ArContentType[] = ['text', 'info', 'image', 'video', 'audio', 'document', 'model3d', 'embed'];
 
 const TYPE_LABELS: Record<ArContentType, string> = {
   text: 'Texte simple',
@@ -270,6 +294,7 @@ const TYPE_LABELS: Record<ArContentType, string> = {
   audio: 'Son (fichier ou lien)',
   model3d: 'Modèle 3D (GLB)',
   embed: 'Iframe (page web)',
+  document: 'Document (fichier ou lien)',
 };
 
 const TYPE_BADGE: Record<ArContentType, { label: string; color: 'blue' | 'emerald' | 'amber' | 'red' | 'zinc' }> = {
@@ -280,6 +305,7 @@ const TYPE_BADGE: Record<ArContentType, { label: string; color: 'blue' | 'emeral
   audio: { label: 'son', color: 'amber' },
   model3d: { label: '3D', color: 'amber' },
   embed: { label: 'iframe', color: 'zinc' },
+  document: { label: 'document', color: 'emerald' },
 };
 
 const FILE_ACCEPT: Partial<Record<ArContentType, string>> = {
@@ -289,15 +315,19 @@ const FILE_ACCEPT: Partial<Record<ArContentType, string>> = {
   model3d: '.glb,.gltf,model/gltf-binary,model/gltf+json',
 };
 
-const FILE_FIELD: Partial<Record<ArContentType, 'media' | 'model3d'>> = {
+const FILE_FIELD: Partial<Record<ArContentType, 'media' | 'model3d' | 'document'>> = {
   image: 'media',
   video: 'media',
   audio: 'media',
   model3d: 'model3d',
+  document: 'document',
 };
 
 /** Types whose source can be either an uploaded file or a link. */
-const LINK_OR_FILE = new Set<ArContentType>(['video', 'audio']);
+const LINK_OR_FILE = new Set<ArContentType>(['video', 'audio', 'document']);
+
+/** Default source when picking a type: a link for video, a file for audio and documents. */
+const defaultSource = (type: ArContentType): 'link' | 'file' => (type === 'audio' || type === 'document' ? 'file' : 'link');
 
 interface ContentDraft {
   type: ArContentType;
@@ -310,16 +340,18 @@ interface ContentDraft {
 }
 
 function newDraft(type: ArContentType = 'text'): ContentDraft {
-  return { type, title: '', body: '', embedUrl: '', source: type === 'audio' ? 'file' : 'link', file: null, removeFile: false };
+  return { type, title: '', body: '', embedUrl: '', source: defaultSource(type), file: null, removeFile: false };
 }
 
 function draftFromContent(c: ArContentRecord): ContentDraft {
+  const fileField = FILE_FIELD[c.type];
+  const hasFile = !!fileField && !!c[fileField];
   return {
     type: c.type,
     title: c.title || '',
     body: c.body || '',
     embedUrl: c.embedUrl || '',
-    source: LINK_OR_FILE.has(c.type) && !c.media && c.embedUrl ? 'link' : LINK_OR_FILE.has(c.type) ? 'file' : 'link',
+    source: LINK_OR_FILE.has(c.type) ? (!hasFile && c.embedUrl ? 'link' : 'file') : 'link',
     file: null,
     removeFile: false,
   };
@@ -338,6 +370,7 @@ function validateDraft(d: ContentDraft, existing?: ArContentRecord): string | nu
       return d.file || hasExistingFile ? null : 'Choisis un fichier.';
     case 'video':
     case 'audio':
+    case 'document':
       if (d.source === 'link') {
         if (!isHttpUrl(d.embedUrl)) return 'Indique un lien http(s) valide.';
         return null;
@@ -357,14 +390,14 @@ function draftToForm(d: ContentDraft, existing?: ArContentRecord): FormData {
   const fileField = FILE_FIELD[d.type];
   if (d.type === 'embed') form.append('embedUrl', d.embedUrl.trim());
 
-  if (LINK_OR_FILE.has(d.type)) {
+  if (LINK_OR_FILE.has(d.type) && fileField) {
     if (d.source === 'link') {
       form.append('embedUrl', d.embedUrl.trim());
-      if (existing?.media) form.append('media', '');
+      if (existing?.[fileField]) form.append(fileField, '');
     } else {
       form.append('embedUrl', '');
-      if (d.file) form.append('media', d.file);
-      else if (d.removeFile) form.append('media', '');
+      if (d.file) form.append(fileField, d.file);
+      else if (d.removeFile) form.append(fileField, '');
     }
   } else if (fileField) {
     if (d.file) form.append(fileField, d.file);
@@ -388,7 +421,9 @@ function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () 
       ? (content.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
       : content.type === 'text'
         ? content.body
-        : content.media || content.model3d || content.embedUrl;
+        : content.type === 'document'
+          ? documentName(content.document || content.embedUrl || '')
+          : content.media || content.model3d || content.embedUrl;
 
   return (
     <Card className="!p-4" data-testid="content-row">
@@ -398,9 +433,11 @@ function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () 
           <p className="text-[13px] font-medium truncate">{content.title || <span className="text-zinc-500">Sans titre</span>}</p>
           {preview && <p className="text-[12px] text-zinc-500 line-clamp-1">{preview}</p>}
         </div>
-        <span className="text-[10px] font-mono text-zinc-600">
-          [{content.positionX.toFixed(2)}, {content.positionY.toFixed(2)}, {content.positionZ.toFixed(2)}]
-        </span>
+        {content.placement !== 'fiche' && (
+          <span className="text-[10px] font-mono text-zinc-600">
+            [{content.positionX.toFixed(2)}, {content.positionY.toFixed(2)}, {content.positionZ.toFixed(2)}]
+          </span>
+        )}
         <Button variant="ghost" size="sm" onClick={onEdit} aria-label="Modifier">
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -425,10 +462,13 @@ function ContentFields({
   draft,
   setDraft,
   existing,
+  idPrefix,
 }: {
   draft: ContentDraft;
   setDraft: (patch: Partial<ContentDraft>) => void;
   existing?: ArContentRecord;
+  /** Unique per form: the spot page holds several content forms. */
+  idPrefix: string;
 }) {
   const { type } = draft;
   const fileField = FILE_FIELD[type];
@@ -440,9 +480,9 @@ function ContentFields({
     <>
       {type === 'text' && (
         <div>
-          <Label htmlFor="content-body">Corps du texte (texte brut)</Label>
+          <Label htmlFor={`${idPrefix}-body`}>Corps du texte (texte brut)</Label>
           <Textarea
-            id="content-body"
+            id={`${idPrefix}-body`}
             value={draft.body}
             onChange={(e) => setDraft({ body: e.target.value })}
             rows={4}
@@ -480,17 +520,18 @@ function ContentFields({
 
       {showLink && (
         <div>
-          <Label htmlFor="content-url">
-            {type === 'embed' ? 'URL de la page à afficher' : type === 'video' ? 'Lien de la vidéo' : 'Lien du fichier audio'}
+          <Label htmlFor={`${idPrefix}-url`}>
+            {type === 'embed' ? 'URL de la page à afficher' : type === 'video' ? 'Lien de la vidéo' : type === 'document' ? 'Lien du document' : 'Lien du fichier audio'}
           </Label>
           <Input
-            id="content-url"
+            id={`${idPrefix}-url`}
             type="url"
             value={draft.embedUrl}
             onChange={(e) => setDraft({ embedUrl: e.target.value })}
             placeholder={
               type === 'embed' ? 'https://example.com/contenu-interactif'
                 : type === 'video' ? 'https://www.youtube.com/watch?v=… · vimeo.com/… · PeerTube · .mp4'
+                : type === 'document' ? 'https://intranet.example.com/procedure.pdf'
                 : 'https://example.com/podcast.mp3'
             }
           />
@@ -500,12 +541,13 @@ function ContentFields({
 
       {showFile && (
         <div>
-          <Label htmlFor="content-file">
-            {type === 'image' ? 'Image' : type === 'video' ? 'Fichier vidéo (MP4 / WebM, 50 Mo max)' : type === 'audio' ? 'Fichier audio (MP3, M4A, OGG, WAV)' : 'Fichier GLB'}
+          <Label htmlFor={`${idPrefix}-file`}>
+            {type === 'image' ? 'Image' : type === 'video' ? 'Fichier vidéo (MP4 / WebM, 50 Mo max)' : type === 'audio' ? 'Fichier audio (MP3, M4A, OGG, WAV)'
+              : type === 'document' ? 'Fichier (PDF, Word, Excel, PowerPoint, ZIP… 50 Mo max)' : 'Fichier GLB'}
             {currentFileName && <> · actuel : <code className="font-mono text-[11px]">{currentFileName}</code></>}
           </Label>
           <input
-            id="content-file"
+            id={`${idPrefix}-file`}
             type="file"
             accept={FILE_ACCEPT[type]}
             onChange={(e) => setDraft({ file: e.target.files?.[0] || null, removeFile: false })}
@@ -524,6 +566,7 @@ function ContentFields({
       {type === 'video' && <p className="text-[11px] text-zinc-500">En AR, un fichier vidéo se joue directement sur la cible (tap = lecture/pause) ; un lien YouTube/Vimeo s'ouvre dans un lecteur plein écran.</p>}
       {type === 'audio' && <p className="text-[11px] text-zinc-500">En AR, l'apprenant touche l'icône haut-parleur pour lancer le son.</p>}
       {type === 'model3d' && <p className="text-[11px] text-zinc-500">Le modèle s'affiche sur la cible ; un tap l'ouvre dans une visionneuse 3D (rotation, zoom).</p>}
+      {type === 'document' && <p className="text-[11px] text-zinc-500">L'apprenant ouvre le document dans son navigateur ou le télécharge. En AR, il apparaît comme une icône à toucher.</p>}
       {type === 'embed' && <p className="text-[11px] text-zinc-500">Affichée en plein écran quand l'apprenant touche le marqueur. Certains sites interdisent l'intégration (X-Frame-Options) : teste le lien.</p>}
     </>
   );
@@ -560,8 +603,10 @@ function LinkHint({ type, url }: { type: ArContentType; url: string }) {
 
 function EditContentForm({ content, onClose }: { content: ArContentRecord; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const uid = useId();
   const [draft, setDraftState] = useState<ContentDraft>(() => draftFromContent(content));
   const setDraft = (patch: Partial<ContentDraft>) => setDraftState((d) => ({ ...d, ...patch }));
+  const [placement, setPlacement] = useState<'scene' | 'fiche'>(content.placement === 'fiche' ? 'fiche' : 'scene');
   const [isVisible, setIsVisible] = useState(content.isVisible);
   const [order, setOrder] = useState(content.order ?? 0);
   const [error, setError] = useState<string | null>(null);
@@ -577,6 +622,7 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
       const form = draftToForm(draft, content);
       form.append('isVisible', isVisible ? 'true' : 'false');
       form.append('order', String(order));
+      form.append('placement', placement);
       await pb.collection('ar_contents').update(content.id, form);
       queryClient.invalidateQueries({ queryKey: ['contents', content.target] });
       onClose();
@@ -595,10 +641,17 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
           <span className="text-[11px] text-zinc-500 font-mono">{content.id.slice(0, 12)}</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_120px_100px] gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_150px_100px_100px] gap-3">
           <div>
-            <Label htmlFor="content-title">Titre</Label>
-            <Input id="content-title" value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Sans titre" />
+            <Label htmlFor={`${uid}-title`}>Titre</Label>
+            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Sans titre" />
+          </div>
+          <div>
+            <Label htmlFor={`${uid}-placement`}>Emplacement</Label>
+            <Select id={`${uid}-placement`} value={placement} onChange={(e) => setPlacement(e.target.value as 'scene' | 'fiche')}>
+              <option value="scene">Sur le spot</option>
+              <option value="fiche">Dans la fiche</option>
+            </Select>
           </div>
           <div>
             <Label>Ordre</Label>
@@ -613,7 +666,7 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
           </div>
         </div>
 
-        <ContentFields draft={draft} setDraft={setDraft} existing={content} />
+        <ContentFields draft={draft} setDraft={setDraft} existing={content} idPrefix={uid} />
 
         {error && (
           <div className="rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3 py-2 text-[12px] text-red-300">{error}</div>
@@ -628,8 +681,10 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
   );
 }
 
-function AddContentForm({ questId, targetId }: { questId: string; targetId: string }) {
+function AddContentForm({ questId, targetId, placement }: { questId: string; targetId: string; placement: 'scene' | 'fiche' }) {
   const queryClient = useQueryClient();
+  const uid = useId();
+  const inFiche = placement === 'fiche';
   const [open, setOpen] = useState(false);
   const [draft, setDraftState] = useState<ContentDraft>(() => newDraft());
   const setDraft = (patch: Partial<ContentDraft>) => setDraftState((d) => ({ ...d, ...patch }));
@@ -658,6 +713,7 @@ function AddContentForm({ questId, targetId }: { questId: string; targetId: stri
       form.append('order', '0');
       form.append('isVisible', 'true');
       form.append('actionType', 'none');
+      form.append('placement', placement);
 
       await pb.collection('ar_contents').create(form);
       queryClient.invalidateQueries({ queryKey: ['contents', targetId] });
@@ -677,7 +733,7 @@ function AddContentForm({ questId, targetId }: { questId: string; targetId: stri
         className="w-full rounded-2xl border border-dashed border-white/15 px-4 py-5 hover:bg-white/[0.03] hover:border-white/25 transition-colors flex items-center justify-center gap-2.5 text-[13px] text-zinc-300"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-        Ajouter un contenu
+        {inFiche ? 'Ajouter à la fiche' : 'Ajouter un contenu'}
       </button>
     );
   }
@@ -687,33 +743,35 @@ function AddContentForm({ questId, targetId }: { questId: string; targetId: stri
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4">
           <div>
-            <Label htmlFor="content-type">Type</Label>
+            <Label htmlFor={`${uid}-type`}>Type</Label>
             <Select
-              id="content-type"
+              id={`${uid}-type`}
               value={draft.type}
               onChange={(e) => {
                 const type = e.target.value as ArContentType;
-                setDraft({ type, source: type === 'audio' ? 'file' : 'link', file: null });
+                setDraft({ type, source: defaultSource(type), file: null });
               }}
             >
               {TYPE_ORDER.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
             </Select>
           </div>
           <div>
-            <Label htmlFor="content-title">Titre (optionnel)</Label>
-            <Input id="content-title" value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Procédure consignation" />
+            <Label htmlFor={`${uid}-title`}>Titre (optionnel)</Label>
+            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Procédure consignation" />
           </div>
         </div>
 
-        <ContentFields draft={draft} setDraft={setDraft} />
+        <ContentFields draft={draft} setDraft={setDraft} idPrefix={uid} />
 
         {error && (
           <div className="rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3 py-2 text-[12px] text-red-300">{error}</div>
         )}
 
-        <p className="text-[11px] text-zinc-500">
-          Position 3D par défaut : (0, 0, 0), échelle 1. Ajustable ensuite dans la vue « Visuel ».
-        </p>
+        {!inFiche && (
+          <p className="text-[11px] text-zinc-500">
+            Position 3D par défaut : (0, 0, 0), échelle 1. Ajustable ensuite dans la vue « Visuel ».
+          </p>
+        )}
 
         <div className="flex items-center gap-2 justify-end">
           <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>Annuler</Button>

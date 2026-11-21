@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 
 /**
- * Tappable AR markers (video / audio / iframe / 3D) and the in-AR video plane.
+ * Tappable AR markers (video / audio / iframe / document / 3D) and the in-AR video plane.
  *
  * ⚠ Duplicated in editor/src/ar/markers.ts (WYSIWYG preview) — keep both copies in sync.
  */
 
-export type MarkerIcon = 'play' | 'audio' | 'web' | 'cube';
+export type MarkerIcon = 'play' | 'audio' | 'web' | 'cube' | 'doc';
 
 /** 24×24 icon paths (same as the UI icons), drawn with Path2D. `fill` icons are filled, others stroked. */
 const ICONS: Record<MarkerIcon, { paths: string[]; fill?: boolean }> = {
@@ -17,6 +17,14 @@ const ICONS: Record<MarkerIcon, { paths: string[]; fill?: boolean }> = {
       'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z',
       'M2 12h20',
       'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z',
+    ],
+  },
+  doc: {
+    paths: [
+      'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
+      'M14 2v6h6',
+      'M8 13h8',
+      'M8 17h5',
     ],
   },
   cube: {

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
 import { sanitizeRichHtml } from '../lib/sanitize';
 import { pbFileUrl } from '../lib/pb';
-import { isHttpUrl, parseVideoUrl } from '../lib/media';
+import { documentName, isHttpUrl, parseVideoUrl } from '../lib/media';
 import type { ArContentRecord } from '../types';
 import { buildMarker, buildVideoPlane } from './markers';
 
@@ -52,6 +52,11 @@ export async function buildArContent(content: ArContentRecord): Promise<THREE.Ob
       break;
     case 'audio':
       obj = contentMediaUrl(content) ? buildMarker('audio', content.title) : null;
+      break;
+    case 'document':
+      obj = content.document || isHttpUrl(content.embedUrl)
+        ? buildMarker('doc', content.title || documentName(content.document || content.embedUrl || ''))
+        : null;
       break;
   }
   if (!obj) return null;

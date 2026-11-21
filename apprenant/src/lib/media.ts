@@ -65,3 +65,40 @@ export function parseVideoUrl(raw: string): VideoSource | null {
 
   return { kind: 'iframe', provider: 'Embed', src: url.toString() };
 }
+
+// ─── Documents (type "document": any file or link) ───────────────────────
+
+export type DocumentKind = 'pdf' | 'text' | 'sheet' | 'slides' | 'image' | 'video' | 'audio' | 'archive' | 'other';
+
+const DOC_KINDS: Array<[DocumentKind, RegExp, string]> = [
+  ['pdf', /^pdf$/, 'PDF'],
+  ['text', /^(docx?|odt|rtf|txt|md|pages)$/, 'Document'],
+  ['sheet', /^(xlsx?|ods|csv|numbers)$/, 'Tableur'],
+  ['slides', /^(pptx?|odp|key)$/, 'Présentation'],
+  ['image', /^(jpe?g|png|gif|webp|svg|heic|tiff?)$/, 'Image'],
+  ['video', /^(mp4|webm|mov|m4v|avi|mkv)$/, 'Vidéo'],
+  ['audio', /^(mp3|m4a|aac|ogg|oga|opus|wav|weba|flac)$/, 'Audio'],
+  ['archive', /^(zip|7z|rar|tar|gz|tgz)$/, 'Archive'],
+];
+
+/**
+ * Human file name of an uploaded file: PocketBase appends "_<10 random chars>" before the
+ * extension ("procedure_a1b2c3d4e5.pdf" → "procedure.pdf"). For a link: last path segment.
+ */
+export function documentName(fileOrUrl: string): string {
+  let name = fileOrUrl;
+  if (isHttpUrl(fileOrUrl)) {
+    const url = new URL(fileOrUrl);
+    name = decodeURIComponent(url.pathname.split('/').filter(Boolean).pop() || url.hostname);
+  }
+  return name.replace(/_[a-z0-9]{10}(\.[^.]+)$/i, '$1');
+}
+
+/** Kind + short label ("PDF", "Tableur"…) + upper-case extension of a file name or link. */
+export function documentInfo(fileOrUrl: string): { kind: DocumentKind; label: string; ext: string } {
+  const name = documentName(fileOrUrl);
+  const ext = (name.match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? '').toLowerCase();
+  const found = DOC_KINDS.find(([, re]) => re.test(ext));
+  if (found) return { kind: found[0], label: found[2], ext: ext.toUpperCase() };
+  return { kind: 'other', label: isHttpUrl(fileOrUrl) && !ext ? 'Lien' : 'Fichier', ext: ext.toUpperCase() };
+}

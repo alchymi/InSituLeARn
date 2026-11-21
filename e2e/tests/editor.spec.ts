@@ -65,6 +65,37 @@ test.describe('editor (back-office)', () => {
     await expect(page.getByTestId('content-row').filter({ hasText: 'example.org/module' })).toContainText('iframe');
   });
 
+  test('add documents to the spot\'s collectible info sheet (fiche)', async ({ page }) => {
+    const user = await newUser('fiche-editor');
+    const seeded = await seedExperience(user, { published: false });
+    await loginEditor(page, user);
+    await page.goto(`${EDITOR_URL}/quests/${seeded.experience.id}/targets/${seeded.target.id}`);
+
+    const section = page.getByTestId('fiche-section');
+    await section.getByRole('button', { name: 'Ajouter à la fiche' }).click();
+    await section.getByLabel('Type').selectOption('document');
+    await section.getByLabel('Titre (optionnel)').fill('Fiche technique');
+    await section.getByLabel(/Fichier \(PDF, Word/).setInputFiles({ name: 'fiche-technique.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK\u0003\u0004 fake docx') });
+    await section.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const row = section.getByTestId('content-row').filter({ hasText: 'Fiche technique' });
+    await expect(row).toContainText('document');
+    await expect(row).toContainText('fiche_technique.docx'); // PocketBase normalizes the stored file name
+
+    // Link instead of a file
+    await section.getByRole('button', { name: 'Ajouter à la fiche' }).click();
+    await section.getByLabel('Type').selectOption('document');
+    await section.getByRole('radio', { name: 'Lien' }).click();
+    await section.getByLabel('Lien du document').fill('https://intranet.example.org/notice.pdf');
+    await section.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(section.getByTestId('content-row').filter({ hasText: 'notice.pdf' })).toBeVisible();
+
+    const items = await user.pb.collection('ar_contents').getFullList({ filter: `target = "${seeded.target.id}" && placement = "fiche"`, sort: 'created' });
+    expect(items.map((c) => [c.type, !!c.document, c.embedUrl])).toEqual([['document', true, ''], ['document', false, 'https://intranet.example.org/notice.pdf']]);
+    // The AR contents list is unchanged (fiche items never go into the AR scene)
+    await expect(page.getByTestId('content-row')).toHaveCount(3);
+    await expect(section.getByTestId('content-row')).toHaveCount(2);
+  });
+
   test('create a QR spot, get its stable QR code, print the sheet', async ({ page }) => {
     const user = await newUser('qr-editor');
     const seeded = await seedExperience(user, { published: false, title: 'Visite usine' });
@@ -85,7 +116,7 @@ test.describe('editor (back-office)', () => {
 
     // Spot page: QR spots have no 3D layout view
     await card.click();
-    await expect(page.getByRole('heading', { name: 'Contenus de la fiche' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contenus du spot' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Visuel' })).toHaveCount(0);
 
     // Printable sheet: quest card + one card per QR spot

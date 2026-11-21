@@ -44,7 +44,7 @@ export type TargetRecord = RecordModel & {
   isActive: boolean;
 };
 
-export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio';
+export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio' | 'document';
 
 export type ArContentRecord = RecordModel & {
   experience: string;
@@ -54,7 +54,11 @@ export type ArContentRecord = RecordModel & {
   body?: string;
   media?: string;
   model3d?: string;
+  /** Any file (type "document"). */
+  document?: string;
   embedUrl?: string;
+  /** '' / 'scene' = shown on the spot; 'fiche' = item of the spot's collectible info sheet. */
+  placement?: '' | 'scene' | 'fiche';
   positionX: number;
   positionY: number;
   positionZ: number;

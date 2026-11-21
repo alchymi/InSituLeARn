@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
+import { isFicheItem, pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
 import { isQuestComplete, loadProgress, markDiscovered, resetProgress, stampCompletion, targetHues } from '../lib/progress';
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
 import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
@@ -58,6 +58,8 @@ export default function ExperiencePage() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [overlay, setOverlay] = useState<ArContentRecord | null>(null);
   const [sheetSpot, setSheetSpot] = useState<TargetRecord | null>(null);
+  /** A collected info sheet opened from "Mes fiches" (fiche items only). */
+  const [ficheSpot, setFicheSpot] = useState<TargetRecord | null>(null);
   const [foundSpot, setFoundSpot] = useState<TargetRecord | null>(null);
   const [debugSnap, setDebugSnap] = useState<DebugSnapshot[]>([]);
   /** Spots with a quiz → question count + required flag (null until fetched). */
@@ -72,7 +74,7 @@ export default function ExperiencePage() {
   const lastClosedSpot = useRef<{ id: string; at: number }>({ id: '', at: 0 });
   // Read from callbacks registered once (AR engine, QR loop) — keep them current.
   const live = useRef({ data, sheetOpen: false, overlayOpen: false });
-  live.current = { data, sheetOpen: !!sheetSpot, overlayOpen: !!overlay };
+  live.current = { data, sheetOpen: !!sheetSpot || !!ficheSpot, overlayOpen: !!overlay };
 
   const imageSpots = useMemo(
     () => (data ? imageSpotsInAnchorOrder(data.targets, data.experience.compiledTargetIds) : []),
@@ -80,6 +82,12 @@ export default function ExperiencePage() {
   );
   const canRunAr = !!data?.experience.compiledTargets && imageSpots.some(Boolean);
   const spotIds = useMemo(() => data?.targets.map((t) => t.id) ?? [], [data]);
+  /** Spots that hand out an info sheet ("fiche") on discovery → number of items. */
+  const ficheCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of data?.contents ?? []) if (isFicheItem(c)) counts[c.target] = (counts[c.target] ?? 0) + 1;
+    return counts;
+  }, [data]);
   /** Spots whose quiz must be passed to complete the quest (optional quizzes don't count). */
   const requiredQuizSpots = useMemo(
     () => Object.entries(quizSpots ?? {}).filter(([id, q]) => q.required && spotIds.includes(id)).map(([id]) => id),
@@ -160,9 +168,11 @@ export default function ExperiencePage() {
       // Creates the learner card on the first discovery, then keeps the server copy in sync.
       pushProgress(current.experience.id, slug).catch((err) => console.warn('[progress] sync failed', err));
     }
-    if (via === 'qr') {
-      setSheetSpot(spot);
-    } else if (firstTime) {
+    const hasFiche = current.contents.some((c) => c.target === spot.id && isFicheItem(c));
+    if (via === 'qr') setSheetSpot(spot);
+    if (firstTime && hasFiche) {
+      showToast({ tone: 'success', title: 'Fiche collectée', text: spot.name });
+    } else if (firstTime && via === 'ar') {
       showToast({ tone: 'success', title: 'Nouveau découvert', text: spot.name });
     }
   }, [slug, showToast]);
@@ -188,6 +198,21 @@ export default function ExperiencePage() {
     setSearchParams(next, { replace: true });
     if (spot) unlockSpot(spot, 'qr');
     else showToast({ tone: 'warn', title: 'Spot introuvable', text: 'Ce QR code ne correspond à aucun spot actif de cette quête.' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  // Link from the learner card's "Mes fiches": /e/<slug>?fiche=<spotId> — opens an already
+  // collected sheet, never unlocks a spot.
+  useEffect(() => {
+    if (!data || !slug) return;
+    const spotId = searchParams.get('fiche');
+    if (!spotId) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('fiche');
+    setSearchParams(next, { replace: true });
+    const spot = data.targets.find((t) => t.id === spotId);
+    if (spot && loadProgress(slug).discovered.includes(spot.id)) setFicheSpot(spot);
+    else showToast({ tone: 'info', title: 'Fiche pas encore collectée', text: 'Découvre ce spot pour la récupérer.' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -246,7 +271,7 @@ export default function ExperiencePage() {
         container: containerRef.current,
         compiledTargetSrc: compiledUrl,
         targets: imageSpots,
-        contents,
+        contents: contents.filter((c) => !isFicheItem(c)),
         initialDiscovered: discovered,
         onTrackingState: (state, label) => {
           setTracking({ state, label: state === 'searching' ? 'Cadre une image ou un QR code' : label });
@@ -340,6 +365,8 @@ export default function ExperiencePage() {
           onStart={startScan}
           onReset={handleReset}
           onOpenSpot={setSheetSpot}
+          onOpenFiche={setFicheSpot}
+          ficheCounts={ficheCounts}
           quizSpots={quizSpots ?? {}}
         />
       )}
@@ -373,6 +400,9 @@ export default function ExperiencePage() {
           onExpand={(c) => setOverlay(c)}
           footer={slug ? <QuizPanel key={sheetSpot.id} spotId={sheetSpot.id} slug={slug} onResult={() => setProgressVersion((v) => v + 1)} /> : null}
         />
+      )}
+      {ficheSpot && data && (
+        <SpotSheet spot={ficheSpot} contents={data.contents} mode="fiche" onClose={() => setFicheSpot(null)} onExpand={(c) => setOverlay(c)} />
       )}
       {overlay && <ContentOverlay content={overlay} onClose={() => setOverlay(null)} />}
       {debugMode && cameraOn && scanMode === 'ar' && (
@@ -487,8 +517,12 @@ function LandingView({
   onStart,
   onReset,
   onOpenSpot,
+  onOpenFiche,
+  ficheCounts,
   quizSpots,
 }: {
+  onOpenFiche: (spot: TargetRecord) => void;
+  ficheCounts: Record<string, number>;
   quizSpots: Record<string, QuestQuizInfo>;
   slug: string;
   experience: ExperienceRecord;
@@ -586,6 +620,8 @@ function LandingView({
             ))}
           </div>
         )}
+
+        <FicheCollection targets={targets} discovered={discovered} counts={ficheCounts} onOpen={onOpenFiche} />
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 p-6 pt-12 z-30 bg-gradient-to-t from-base via-base/95 to-transparent" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 24px)' }}>
@@ -597,6 +633,49 @@ function LandingView({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The learner's collection of info sheets: collected ones open, the others stay anonymous. */
+function FicheCollection({ targets, discovered, counts, onOpen }: {
+  targets: TargetRecord[]; discovered: Set<string>; counts: Record<string, number>; onOpen: (spot: TargetRecord) => void;
+}) {
+  const withFiche = targets.filter((t) => counts[t.id]);
+  if (withFiche.length === 0) return null;
+  const collected = withFiche.filter((t) => discovered.has(t.id));
+  return (
+    <section className="mt-8" data-testid="fiche-collection" aria-label="Mes fiches">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-[15px] font-semibold heading-tight text-zinc-100">Mes fiches</h2>
+        <span className="text-[11px] text-zinc-500">{collected.length} / {withFiche.length} collectée{collected.length > 1 ? 's' : ''}</span>
+      </div>
+      <ul className="mt-3 space-y-2">
+        {withFiche.map((t) => discovered.has(t.id) ? (
+          <li key={t.id}>
+            <button onClick={() => onOpen(t)} aria-label={`Ouvrir la fiche collectée ${t.name}`}
+                    className="w-full flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left active:scale-[0.99] transition-transform">
+              <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 13h8M8 17h5" />
+                </svg>
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-semibold text-white truncate">{t.name}</span>
+                <span className="block text-[11px] text-zinc-500">{counts[t.id]} élément{counts[t.id] > 1 ? 's' : ''}</span>
+              </span>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          </li>
+        ) : (
+          <li key={t.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-white/10 px-3 py-2.5" aria-label="Fiche à découvrir">
+            <span className="w-9 h-9 rounded-xl bg-white/[0.04] flex items-center justify-center text-zinc-600 shrink-0">
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+            </span>
+            <span className="text-[12px] text-zinc-500">Fiche à découvrir</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

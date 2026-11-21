@@ -6,6 +6,7 @@ import {
   parseCardUrl, renameCard, restoreCard, ensureLearner, type LearnerCard,
 } from '../lib/learner';
 import { Button } from '../ui';
+import { loadCollectedFiches, type FicheGroup } from '../lib/fiches';
 import { QrCamera } from '../ui/QrCamera';
 
 /**
@@ -77,6 +78,7 @@ export default function CardPage() {
           <>
             <CardView card={card} />
             <CardActions card={card} onChange={setCard} onForgotten={() => setCard(null)} />
+            <MyFiches cardId={card.id} />
           </>
         )}
 
@@ -132,6 +134,43 @@ export default function CardPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+/** Info sheets collected with this card, all quests together (links reopen them in their quest). */
+function MyFiches({ cardId }: { cardId: string }) {
+  const [groups, setGroups] = useState<FicheGroup[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadCollectedFiches()
+      .then((g) => { if (!cancelled) setGroups(g); })
+      .catch(() => { if (!cancelled) setGroups([]); /* offline */ });
+    return () => { cancelled = true; };
+  }, [cardId]);
+  if (!groups || groups.length === 0) return null;
+  return (
+    <section className="mt-8" data-testid="my-fiches" aria-label="Mes fiches">
+      <h2 className="text-[15px] font-semibold heading-tight">Mes fiches</h2>
+      <p className="text-[12px] text-zinc-500 mt-0.5">Collectées en découvrant les spots, gardées avec ta carte.</p>
+      <div className="mt-3 space-y-4">
+        {groups.map((g) => (
+          <div key={g.questId}>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-500 font-medium mb-1.5">{g.questTitle}</p>
+            <ul className="space-y-1.5">
+              {g.fiches.map((f) => (
+                <li key={f.spotId}>
+                  <Link to={`/e/${encodeURIComponent(g.slug)}?fiche=${f.spotId}`}
+                        className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 hover:bg-white/[0.06]">
+                    <span className="flex-1 min-w-0 text-[13px] font-medium text-zinc-100 truncate">{f.spotName}</span>
+                    <span className="text-[11px] text-zinc-500 shrink-0">{f.items} élément{f.items > 1 ? 's' : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

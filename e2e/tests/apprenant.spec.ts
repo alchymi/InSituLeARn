@@ -1,6 +1,6 @@
 import { test, expect, devices } from '@playwright/test';
 import { APPRENANT_URL, EXTERNAL } from './env';
-import { MP3_TINY, newLearner, newUser, seedExperience, seedQrQuest, seedQuiz } from './helpers';
+import { MP3_TINY, PDF_TINY, newLearner, newUser, seedExperience, seedQrQuest, seedQuiz } from './helpers';
 
 test.describe('apprenant (public WebAR app)', () => {
   test('home page renders', async ({ page }) => {
@@ -170,6 +170,64 @@ test.describe('apprenant (public WebAR app)', () => {
     const attempts = await author.pb.collection('quiz_attempts').getFullList({ filter: `experience = "${experience.id}"`, sort: 'created' });
     expect(attempts.map((a) => a.percent)).toEqual([50, 100]);
     expect(attempts[0].learnerCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  });
+
+  test('a spot hands out an info sheet: collected on discovery, kept in "Mes fiches", on the card too', async ({ page }) => {
+    const author = await newUser('fiche-author');
+    const { experience, spot } = await seedQrQuest(author, {
+      title: 'Quête fiches', spotName: 'Armoire électrique',
+      contents: [
+        { type: 'text', title: 'Consigne', body: 'Consigner avant intervention.' },
+        { type: 'document', title: 'Procédure de consignation', placement: 'fiche', document: { data: PDF_TINY, name: 'procedure.pdf', type: 'application/pdf' } },
+        { type: 'document', placement: 'fiche', embedUrl: 'https://example.org/docs/schema-electrique.xlsx' },
+        { type: 'text', title: 'À retenir', body: 'Toujours vérifier l’absence de tension.', placement: 'fiche' },
+      ],
+    });
+    // A second spot with a fiche, not discovered yet
+    const other = await author.pb.collection('targets').create({ experience: experience.id, name: 'Spot secret', kind: 'qr', order: 1, isActive: true });
+    await author.pb.collection('ar_contents').create({ experience: experience.id, target: other.id, type: 'text', body: 'Secret', isVisible: true, placement: 'fiche' });
+
+    // Scanning the spot → toast + its sheet, with the collected fiche after the spot contents
+    await page.goto(`${APPRENANT_URL}/s/${spot.id}`);
+    await expect(page.getByTestId('toast')).toContainText('Fiche collectée');
+    const sheet = page.getByTestId('spot-sheet');
+    await expect(sheet.getByText('Consigner avant intervention.')).toBeVisible();
+    const fiche = sheet.getByTestId('spot-fiche');
+    await expect(fiche.getByTestId('document-item')).toHaveCount(2);
+    const pdf = fiche.getByTestId('document-item').filter({ hasText: 'Procédure de consignation' });
+    await expect(pdf).toContainText('PDF');
+    await expect(pdf.getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', /\/api\/files\/\w+\/\w+\/procedure_\w{10}\.pdf$/);
+    await expect(pdf.getByRole('link', { name: /Télécharger/ })).toHaveAttribute('href', /download=1/);
+    const link = fiche.getByTestId('document-item').filter({ hasText: 'schema-electrique.xlsx' });
+    await expect(link).toContainText('Tableur');
+    await expect(link.getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', 'https://example.org/docs/schema-electrique.xlsx');
+    await expect(link.getByRole('link', { name: /Télécharger/ })).toHaveCount(0);
+
+    // Landing: the collection
+    await sheet.getByRole('button', { name: 'Fermer la fiche' }).click();
+    const collection = page.getByTestId('fiche-collection');
+    await expect(collection).toContainText('1 / 2 collectée');
+    await expect(collection.getByLabel('Fiche à découvrir')).toHaveCount(1);
+    await expect(collection).not.toContainText('Spot secret');
+    await collection.getByRole('button', { name: 'Ouvrir la fiche collectée Armoire électrique' }).click();
+    const ficheSheet = page.getByTestId('fiche-sheet');
+    await expect(ficheSheet).toContainText('Fiche collectée');
+    await expect(ficheSheet.getByText('Toujours vérifier l’absence de tension.')).toBeVisible();
+    await expect(ficheSheet.getByText('Consigner avant intervention.')).toHaveCount(0); // spot content, not part of the fiche
+    await ficheSheet.getByRole('button', { name: 'Fermer la fiche' }).click();
+
+    // The card keeps the collection across quests (server progress) and reopens the fiche
+    await expect.poll(async () => (await author.pb.collection('learner_progress').getFullList({ filter: `experience = "${experience.id}"` })).length).toBe(1);
+    await page.goto(`${APPRENANT_URL}/carte`);
+    const mine = page.getByTestId('my-fiches');
+    await expect(mine).toContainText('Quête fiches');
+    await mine.getByRole('link', { name: /Armoire électrique/ }).click();
+    await expect(page.getByTestId('fiche-sheet')).toContainText('Procédure de consignation');
+
+    // A fiche not collected yet cannot be opened by link
+    await page.goto(`${APPRENANT_URL}/e/${experience.slug}?fiche=${other.id}`);
+    await expect(page.getByTestId('toast')).toContainText('pas encore collectée');
+    await expect(page.getByTestId('fiche-sheet')).toHaveCount(0);
   });
 
   test('an optional quiz is a bonus: the quest completes without it', async ({ page }) => {

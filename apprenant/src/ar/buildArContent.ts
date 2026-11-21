@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import html2canvas from 'html2canvas';
 import { sanitizeRichHtml } from '../lib/sanitize';
-import { contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
-import { isHttpUrl, parseVideoUrl } from '../lib/media';
+import { contentDocumentUrl, contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
+import { documentName, isHttpUrl, parseVideoUrl } from '../lib/media';
 import { buildMarker, buildVideoPlane } from './markers';
 
 const gltfLoader = new GLTFLoader();
 
-const TAPPABLE = new Set<ArContentRecord['type']>(['embed', 'video', 'audio', 'model3d']);
+const TAPPABLE = new Set<ArContentRecord['type']>(['embed', 'video', 'audio', 'model3d', 'document']);
 
 /** Video file → plays on the target. Hosted video (YouTube…) → marker that opens the player. */
 async function buildVideo(content: ArContentRecord): Promise<THREE.Object3D | null> {
@@ -48,6 +48,9 @@ export async function buildArContent(content: ArContentRecord): Promise<THREE.Ob
       break;
     case 'audio':
       obj = contentMediaUrl(content) ? buildMarker('audio', content.title) : null;
+      break;
+    case 'document':
+      obj = contentDocumentUrl(content) ? buildMarker('doc', content.title || documentName(content.document || content.embedUrl || '')) : null;
       break;
   }
   if (!obj) return null;

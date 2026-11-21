@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
-import { isHttpUrl, parseVideoUrl } from '../lib/media';
+import { contentDocumentUrl, contentDownloadUrl, contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
+import { documentInfo, documentName, isHttpUrl, parseVideoUrl, type DocumentKind } from '../lib/media';
 
 /** Three.js GLB viewer, loaded on demand. */
 export const GlbViewerLazy = lazy(() => import('../ar/GlbViewer'));
@@ -20,6 +20,8 @@ export function hasOverlay(content: ArContentRecord): boolean {
       return !!contentMediaUrl(content);
     case 'model3d':
       return !!content.model3d;
+    case 'document':
+      return !!contentDocumentUrl(content);
     default:
       return false;
   }
@@ -34,6 +36,17 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
   }, [onClose]);
 
   const title = content.title;
+
+  if (content.type === 'document') {
+    // Tapped in AR: a bottom card with the document; opening / downloading is a real link (user gesture).
+    return (
+      <div className="theme-dark fixed left-3 right-3 z-50 rounded-2xl bg-black/85 backdrop-blur-md border border-white/10 p-3 animate-unlock"
+           style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || 'Document'}>
+        <div className="flex justify-end mb-1"><CloseButton onClose={onClose} /></div>
+        <DocumentItem content={content} />
+      </div>
+    );
+  }
 
   if (content.type === 'audio') {
     const src = contentMediaUrl(content);
@@ -104,6 +117,60 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
         <p className="text-center text-[11px] text-zinc-500 pt-2">Glisse pour tourner · pince pour zoomer</p>
       )}
       {body}
+    </div>
+  );
+}
+
+const DOC_TINT: Record<DocumentKind, string> = {
+  pdf: 'bg-red-600',
+  text: 'bg-sky-600',
+  sheet: 'bg-emerald-600',
+  slides: 'bg-orange-600',
+  image: 'bg-violet-600',
+  video: 'bg-violet-600',
+  audio: 'bg-violet-600',
+  archive: 'bg-stone-600',
+  other: 'bg-slate-600',
+};
+
+/**
+ * A document of a spot (any file or link): name, kind, "Ouvrir" (new tab — the browser shows PDFs
+ * and images, other files download) and "Télécharger" for uploaded files.
+ */
+export function DocumentItem({ content }: { content: ArContentRecord }) {
+  const url = contentDocumentUrl(content);
+  if (!url) return null;
+  const source = content.document || content.embedUrl || '';
+  const name = documentName(source);
+  const info = documentInfo(source);
+  const download = contentDownloadUrl(content);
+  return (
+    <div data-content-type="document" data-testid="document-item"
+         className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+      <span className={`w-11 h-12 rounded-lg ${DOC_TINT[info.kind]} flex flex-col items-center justify-center shrink-0 text-[#fff]`} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" />
+        </svg>
+        <span className="mt-0.5 text-[8px] font-bold tracking-wide">{info.ext.slice(0, 4) || (isHttpUrl(source) ? 'URL' : '')}</span>
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-[14px] font-semibold text-white leading-snug line-clamp-2 break-words">{content.title || name}</p>
+        <p className="text-[11px] text-zinc-500 truncate">
+          {info.label}{content.title && name !== content.title ? ` · ${name}` : ''}
+        </p>
+      </div>
+      <a href={url} target="_blank" rel="noopener noreferrer"
+         className="h-9 px-3.5 rounded-full bg-accent text-accent-fg text-[12px] font-semibold flex items-center shrink-0 active:scale-95">
+        Ouvrir
+      </a>
+      {download && (
+        <a href={download} download={name} aria-label={`Télécharger ${name}`} title="Télécharger"
+           className="w-9 h-9 rounded-full border border-white/15 bg-white/[0.06] text-white flex items-center justify-center shrink-0 active:scale-95">
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+          </svg>
+        </a>
+      )}
     </div>
   );
 }
