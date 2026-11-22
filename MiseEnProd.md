@@ -1,6 +1,14 @@
 # Mise en prod — InSituLeARn (home lab)
 
 > Guide destiné à un **Claude Code exécuté sur le home lab** pour déployer l'application. Suit les étapes dans l'ordre, ne saute aucune vérification. Demande confirmation avant toute action destructive (kill de container existant, etc).
+>
+> **Avant de commencer**, demande à l'utilisateur, **en un seul message** :
+> - son domaine et les 4 sous-domaines (suggestion ci-dessous) ;
+> - s'il a déjà des ports occupés (tu vérifieras de toute façon à l'étape 2) ;
+> - l'email du ou des super admins ;
+> - s'il veut démarrer avec la quête de démo (étape 3 bis).
+>
+> Garde-lui un rôle court : des décisions et des vérifications, pas de manipulations.
 
 ---
 
@@ -13,13 +21,26 @@
 | `insituplay.futursimple.club` | Apprenant WebAR + URL publique des quêtes | `insitu-apprenant` | 8082 |
 | (pas de sous-domaine si pas exposé) | API PocketBase | `insitu-pocketbase` | 8092 |
 
+Le domaine `futursimple.club` est celui de la version d'origine : **fais-le confirmer**, ou remplace-le partout par celui de l'utilisateur.
+
 **Note importante** : `insitu.*` (landing) et `insituplay.*` (apprenant) **routent vers le même container** (`insitu-apprenant`). Le code sert la landing sur `/` et les expériences sur `/e/:slug`. C'est `PUBLIC_APP_URL` qui décide quel domaine est utilisé dans les liens de partage générés par l'éditeur — on met `https://insituplay.futursimple.club` pour que les liens partagés tombent bien sur le domaine « play ».
 
 PocketBase **doit** être exposé en HTTPS via un sous-domaine séparé (ex. `pb.insitu.futursimple.club` ou `insitupb.futursimple.club`). Sans ça, le navigateur des apprenants (en HTTPS) ne pourra pas l'appeler (mixed content). Demande à l'utilisateur quel domaine il veut pour PB s'il ne l'a pas précisé.
 
 ---
 
-## Étape 1 — Cloner le repo
+## Étape 1 — Récupérer le code
+
+**Cas du déménagement du 22 novembre 2026** : si l'utilisateur a apporté le dossier `insitulearn-transfert`, le code récent (branche `prod-ready`) **n'est pas sur GitHub**. Suis le `LISEZMOI.md` de ce dossier : clone du bundle, fichiers hors git, mémoire de Claude.
+
+```bash
+git clone /chemin/vers/insitulearn-transfert/1-code/insitulearn.bundle insitu
+cd insitu && git checkout prod-ready
+git remote set-url origin https://github.com/alchymi/InSituLeARn
+tar -xzf ../insitulearn-transfert/2-fichiers-hors-git.tar.gz   # clé fal.ai, style pack, vidéos, pile LAN
+```
+
+Sinon, depuis GitHub, une fois `prod-ready` poussée ou fusionnée :
 
 ```bash
 cd ~  # ou le dossier où tu déploies typiquement
@@ -76,9 +97,30 @@ APPRENANT_PUBLIC_URL=https://insituplay.futursimple.club
 POCKETBASE_PORT=8092
 EDITOR_PORT=8081
 APPRENANT_PORT=8082
+# 127.0.0.1 = joignables seulement depuis cette machine (cloudflared installé au niveau de l'OS).
+# 0.0.0.0 seulement si le tunnel tourne sur une autre machine ou dans un container.
+BIND_ADDRESS=127.0.0.1
+
+# Super admins de l'éditeur (emails séparés par des virgules) — voir étape 6
+INSITU_SUPERADMINS=email.du.chef@exemple.org
 ```
 
 **Si `insitupb.futursimple.club` n'est pas le domaine retenu pour PB**, demander confirmation à l'utilisateur avant de continuer. Sans PB exposé en HTTPS, l'apprenant et l'éditeur ne peuvent pas l'appeler.
+
+---
+
+## Étape 3 bis — (optionnel) Démarrer avec la quête de démo
+
+Le dossier de transfert contient la base de la pile de test : la quête « Visite du laboratoire » (4 spots QR et AR, tous les types de contenus, fiches, quiz), déjà publiée et compilée, et ses comptes.
+
+Si l'utilisateur la veut, extrais-la **avant le premier démarrage**, quand `server/pocketbase/pb_data` n'existe pas encore ou est vide. Ne l'extrais jamais par-dessus une base existante.
+
+```bash
+mkdir -p server/pocketbase/pb_data
+tar -xzf ../insitulearn-transfert/4-donnees-demo/insitu-lan-pbdata.tar.gz -C server/pocketbase/pb_data
+```
+
+Les migrations plus récentes s'appliquent au démarrage. Identifiants dans `4-donnees-demo/identifiants-demo.txt` : à **changer** à l'étape 6, car ils ont circulé en clair. Pour la tester : `https://insituplay.<domaine>/e/visite-laboratoire`. Les affiches AR à imprimer sont dans `e2e/tutorials/assets/`, et les QR codes sur la planche « Imprimer les QR codes » de l'éditeur.
 
 ---
 
@@ -106,10 +148,10 @@ Les containers éditeur et apprenant doivent logger « env.js regenerated » ave
 Test rapide local (sans encore passer par Cloudflare) :
 
 ```bash
-curl -s http://localhost:${POCKETBASE_PORT:-8092}/api/health   # doit retourner {"message":"API is healthy."...}
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:${EDITOR_PORT:-8081}/        # 200
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:${APPRENANT_PORT:-8082}/     # 200
-curl -s http://localhost:${APPRENANT_PORT:-8082}/env.js | head -10   # doit contenir les URLs publiques
+curl -s http://127.0.0.1:${POCKETBASE_PORT:-8092}/api/health   # doit retourner {"message":"API is healthy."...}
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:${EDITOR_PORT:-8081}/        # 200
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:${APPRENANT_PORT:-8082}/     # 200
+curl -s http://127.0.0.1:${APPRENANT_PORT:-8082}/env.js | head -10   # doit contenir les URLs publiques
 ```
 
 ---
@@ -138,12 +180,12 @@ Aucun fichier à éditer. Dans **Cloudflare Zero Trust → Networks → Tunnels 
 
 | Subdomain | Domain | Type | URL |
 |---|---|---|---|
-| `insituadmin` | futursimple.club | HTTP | `localhost:8081` |
-| `insituplay` | futursimple.club | HTTP | `localhost:8082` |
-| `insitu` | futursimple.club | HTTP | `localhost:8082` |
-| `insitupb` | futursimple.club | HTTP | `localhost:8092` |
+| `insituadmin` | futursimple.club | HTTP | `127.0.0.1:8081` |
+| `insituplay` | futursimple.club | HTTP | `127.0.0.1:8082` |
+| `insitu` | futursimple.club | HTTP | `127.0.0.1:8082` |
+| `insitupb` | futursimple.club | HTTP | `127.0.0.1:8092` |
 
-**Type = HTTP** (pas HTTPS) : les services tournent en HTTP local, Cloudflare gère le TLS public — pas besoin de `noTLSVerify`. Adapter les ports si l'étape 2 en a changé. Rien à redémarrer : le tunnel applique la conf du dashboard à chaud. Passer directement au « Test public » plus bas.
+**Type = HTTP** (pas HTTPS) et **`127.0.0.1`** plutôt que `localhost` (les ports n’écoutent qu’en IPv4) : les services tournent en HTTP local, Cloudflare gère le TLS public — pas besoin de `noTLSVerify`. Adapter les ports si l'étape 2 en a changé. Rien à redémarrer : le tunnel applique la conf du dashboard à chaud. Passer directement au « Test public » plus bas.
 
 ### 5B — Tunnel à config locale (YAML)
 
@@ -160,13 +202,13 @@ ingress:
   # … routes existantes …
 
   - hostname: insituadmin.futursimple.club
-    service: http://localhost:8081       # ← EDITOR_PORT
+    service: http://127.0.0.1:8081       # ← EDITOR_PORT
   - hostname: insituplay.futursimple.club
-    service: http://localhost:8082       # ← APPRENANT_PORT
+    service: http://127.0.0.1:8082       # ← APPRENANT_PORT
   - hostname: insitu.futursimple.club
-    service: http://localhost:8082       # ← APPRENANT_PORT (même container, sert la landing)
+    service: http://127.0.0.1:8082       # ← APPRENANT_PORT (même container, sert la landing)
   - hostname: insitupb.futursimple.club
-    service: http://localhost:8092       # ← POCKETBASE_PORT
+    service: http://127.0.0.1:8092       # ← POCKETBASE_PORT
     originRequest:
       noTLSVerify: true                  # PB est en HTTP local, cloudflare gère le TLS public
 
@@ -202,15 +244,19 @@ Les 3 premiers doivent retourner 200, le 4ᵉ doit retourner `{"message":"API is
 2. Remplir email + mot de passe → ce compte est **séparé** des utilisateurs éditeurs (qui se créent via self-register sur `insituadmin.futursimple.club/login`).
 3. Stocker ce mot de passe en lieu sûr (gestionnaire de secrets).
 
-Vérifie ensuite que les 3 collections métier existent : `experiences`, `targets`, `ar_contents`. Si elles sont absentes, regarde `docker compose logs pocketbase` pour des erreurs de migration.
+Vérifie ensuite que les collections métier existent : `experiences`, `targets`, `ar_contents`, `quizzes`, `quiz_attempts`, `learners`, `learner_progress`, `app_settings`, `library`. Si elles sont absentes, regarde `docker compose logs pocketbase` pour des erreurs de migration.
+
+Si la démo a été restaurée (étape 3 bis), le compte admin de PocketBase existe déjà : connecte-toi avec ses identifiants de démo et **change le mot de passe** tout de suite (fais de même pour le compte éditeur de démo).
 
 ---
 
-## Étape 6 bis — SSO et super admins (optionnel)
+## Étape 6 bis — Super admin de l'éditeur et politique d'inscription
 
-Pour connecter les éditeurs via Authentik (ou tout fournisseur OIDC) et désigner les super admins :
-suivre [docs/SSO-Authentik.md](docs/SSO-Authentik.md). Variable à ajouter dans `.env` :
-`INSITU_SUPERADMINS=email1,email2` puis `docker compose up -d pocketbase`.
+1. Sur `https://insituadmin.<domaine>/login`, l'utilisateur crée son compte éditeur avec l'email mis dans `INSITU_SUPERADMINS`.
+2. Dans le tableau de bord PocketBase (`/_/` → collection `users`), coche **verified** sur ce compte. La promotion en super admin n'a lieu **que pour un email vérifié** : SSO, ou vérifié ici à la main.
+3. Il se reconnecte. Le menu **Administration** apparaît : y choisir la politique d'inscription des éditeurs, `open` (tout le monde), `sso` (connexion unique seulement) ou `closed` (comptes créés par un super admin).
+
+SSO (Authentik, Keycloak, Entra ID…) : facultatif, suivre [docs/SSO-Authentik.md](docs/SSO-Authentik.md). Après un changement de `INSITU_SUPERADMINS` : `docker compose up -d pocketbase`.
 
 Les règles métier côté serveur (quiz corrigés, politique d'inscription, super admins) sont des hooks
 dans `server/pocketbase/pb_hooks/`, copiés dans l'image et montés par docker-compose comme les migrations :
@@ -226,8 +272,25 @@ après un `git pull`, un `docker compose up -d --build` suffit.
 4. Copier le lien public → il doit pointer vers `https://insituplay.futursimple.club/e/<slug>`.
 5. Ouvrir le lien sur un téléphone → la quête doit charger, autoriser la caméra, scanner.
 6. Vérifier `https://insitu.futursimple.club/` → landing affichée, CTA pointe vers `insituadmin.futursimple.club`.
+7. Langues : le sélecteur (FR / DE / EN) change l'interface ; un lien `…/e/<slug>?lang=en` ouvre la quête en anglais.
 
 Si une étape échoue → consulter la section Troubleshooting plus bas.
+
+---
+
+## Étape 8 — Sécurisation (recommandée)
+
+1. **Ports limités à la machine** : c'est le défaut (`BIND_ADDRESS=127.0.0.1`). Vérifie avec `docker compose ps` : les ports doivent apparaître en `127.0.0.1:…`, pas en `0.0.0.0:…`.
+2. **Console d'admin PocketBase derrière Cloudflare Access.** Dans Zero Trust → Access → Applications → *Self-hosted* : hostname `insitupb.<domaine>`, chemin `_/` (couvre `/_/*`), politique « emails autorisés » limitée aux admins.
+   - **Ne protège jamais `/api/*`** : l'éditeur et l'apprenant en ont besoin.
+   - Gratuit jusqu'à 50 utilisateurs.
+3. **Limite de débit sur la création de cartes apprenants**, seule écriture publique (PocketBase 0.22 n'a pas de limiteur de débit). Dans Cloudflare → Security → WAF → *Rate limiting rules* :
+   - condition : hostname `insitupb.<domaine>`, chemin `/api/collections/learners/records`, méthode `POST` ;
+   - seuil : par exemple 20 requêtes par minute et par IP ;
+   - action : bloquer.
+4. **Sauvegarde quotidienne** de `server/pocketbase/pb_data` : section « Sauvegarde » plus bas.
+
+Les fichiers téléversés peuvent peser jusqu'à 50 Mo : c'est compatible avec la limite de 100 Mo par requête du plan gratuit Cloudflare. `env.js` est servi en `no-store` et n'est donc pas mis en cache par Cloudflare.
 
 ---
 
@@ -236,7 +299,8 @@ Si une étape échoue → consulter la section Troubleshooting plus bas.
 | Symptôme | Cause probable | Solution |
 |---|---|---|
 | `docker compose ps` montre un container en `Restarting` | Crash boucle (souvent migration PB ou conflit de port) | `docker compose logs <service>` pour voir l'erreur |
-| `Bind for 0.0.0.0:XXXX failed: port is already allocated` | Port déjà pris (étape 2 mal faite) | Adapter le port dans `.env` puis `docker compose up -d` |
+| `Bind for 127.0.0.1:XXXX failed: port is already allocated` | Port déjà pris (étape 2 mal faite) | Adapter le port dans `.env` puis `docker compose up -d` |
+| Cloudflare 502 alors que les containers tournent | cloudflared tourne sur une autre machine ou dans un container, et les ports n'écoutent que sur `127.0.0.1` | `BIND_ADDRESS=0.0.0.0` dans `.env`, puis `docker compose --profile prod down` et `up -d` |
 | Landing OK mais l'éditeur dit « Failed to fetch » | URL PB mal configurée dans env.js | Vérifier `docker compose exec editor cat /usr/share/nginx/html/env.js` et redémarrer le container après correction de `.env` |
 | Mixed content errors dans la console navigateur | PB est en HTTP et l'éditeur/apprenant en HTTPS | PB **doit** être derrière HTTPS (donc derrière cloudflared) avec un sous-domaine dédié |
 | Le tracking AR ne démarre pas sur mobile | Le `.mind` n'est pas accessible (CORS ou 404) | Tester `curl https://insitupb.futursimple.club/api/files/...` doit retourner le fichier sans erreur |
@@ -269,7 +333,7 @@ Demander à l'utilisateur où il veut stocker ces backups (NAS, externe, S3…) 
 
 ```bash
 cd ~/insitu
-git pull
+git pull          # branche déployée : prod-ready tant qu'elle n'est pas fusionnée dans main
 docker compose --profile prod up -d --build
 ```
 

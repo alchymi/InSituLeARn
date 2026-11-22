@@ -40,7 +40,7 @@ pnpm build        # = tsc --noEmit && vite build
 
 # Tests e2e + règles d'API (depuis e2e/) — pas besoin de Docker
 cd e2e && pnpm install && pnpm run install-browsers   # 1re fois : Chromium
-pnpm test                              # tout (≈15 s)
+pnpm test                              # tout (≈90 tests, 1 à 2 min)
 pnpm test:api                          # uniquement les règles PocketBase
 pnpm exec playwright test -g "quest"   # un test par son titre
 # Le projet "mobile-camera" donne à Chromium une fausse caméra qui filme un QR code
@@ -64,7 +64,7 @@ Les fronts sont des **bundles statiques servis par nginx**. Leur config (`POCKET
 
 `src/lib/config.ts` résout chaque clé dans l'ordre **runtime (`window.__INSITU_CONFIG__`) > build-time (`import.meta.env.VITE_*`) > défaut**. Conséquence : **changer une URL ne nécessite pas de rebuild**, seulement `docker compose restart editor apprenant`. Toujours lire les URLs via `getConfig(...)`, jamais `import.meta.env` directement.
 
-Les variables `.env` (à la racine, voir `.env.example`) sont `POCKETBASE_PUBLIC_URL` / `EDITOR_PUBLIC_URL` / `APPRENANT_PUBLIC_URL` (les URLs vues par le navigateur) et `POCKETBASE_PORT` / `EDITOR_PORT` / `APPRENANT_PORT` (binds locaux ciblés par cloudflared).
+Les variables `.env` (à la racine, voir `.env.example`) sont `POCKETBASE_PUBLIC_URL` / `EDITOR_PUBLIC_URL` / `APPRENANT_PUBLIC_URL` (les URLs vues par le navigateur), `POCKETBASE_PORT` / `EDITOR_PORT` / `APPRENANT_PORT` (binds locaux ciblés par cloudflared), `BIND_ADDRESS` (interface d'écoute, défaut `127.0.0.1` : seul cloudflared installé sur la même machine les joint ; `0.0.0.0` si le tunnel est ailleurs) et `INSITU_SUPERADMINS`.
 
 ## Moteur AR (`apprenant/src/ar/`)
 
@@ -200,7 +200,7 @@ Côté front, filtres PocketBase **toujours** via `pb.filter('champ = {:param}',
 
 ## Déploiement
 
-Voir [MiseEnProd.md](MiseEnProd.md) (procédure home lab via Cloudflare Tunnel, pas à pas). Reverse proxy/TLS gérés **hors repo** par cloudflared ; les services internes restent en HTTP. `server/pocketbase/pb_data` est le seul état à sauvegarder (volume monté). Le déploiement cible 3 sous-domaines + PB exposé en HTTPS séparé ; `insitu.*` (landing) et `insituplay.*` (apprenant) pointent vers **le même container** `apprenant`.
+Voir [MiseEnProd.md](MiseEnProd.md) (procédure home lab via Cloudflare Tunnel, pas à pas : questions à poser en une fois, démarrage possible avec la quête de démo, super admin, sécurisation — Cloudflare Access sur `/_/*`, limite de débit sur la création de cartes apprenants). Reverse proxy/TLS gérés **hors repo** par cloudflared ; les services internes restent en HTTP. `server/pocketbase/pb_data` est le seul état à sauvegarder (volume monté). Le déploiement cible 3 sous-domaines + PB exposé en HTTPS séparé ; `insitu.*` (landing) et `insituplay.*` (apprenant) pointent vers **le même container** `apprenant`.
 
 ## Périmètre
 

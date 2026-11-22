@@ -11,7 +11,7 @@ services:
     container_name: insitu-pocketbase
     restart: unless-stopped
     ports:
-      - "${POCKETBASE_PORT:-8092}:8090"
+      - "${BIND_ADDRESS:-127.0.0.1}:${POCKETBASE_PORT:-8092}:8090"
     environment:
       INSITU_SUPERADMINS: ${INSITU_SUPERADMINS:-}
     volumes:
@@ -35,7 +35,7 @@ services:
     container_name: insitu-editor
     restart: unless-stopped
     ports:
-      - "${EDITOR_PORT:-8081}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${EDITOR_PORT:-8081}:8080"
     environment:
       POCKETBASE_URL: ${POCKETBASE_PUBLIC_URL:-http://localhost:8092}
       PUBLIC_APP_URL: ${APPRENANT_PUBLIC_URL:-http://localhost:8082}
@@ -48,7 +48,7 @@ services:
     container_name: insitu-apprenant
     restart: unless-stopped
     ports:
-      - "${APPRENANT_PORT:-8082}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${APPRENANT_PORT:-8082}:8080"
     environment:
       POCKETBASE_URL: ${POCKETBASE_PUBLIC_URL:-http://localhost:8092}
       ADMIN_APP_URL: ${EDITOR_PUBLIC_URL:-http://localhost:8081}
