@@ -1,21 +1,37 @@
 """
 Render the tutorial videos: screenshots + animated cursor + narration + subtitles.
 
-    python tutorials/render.py [chapter-id-prefix …]
+    python tutorials/render.py [chapter-id-prefix …]        (TUTO_LANG=en for the English captures)
 
-Needs Pillow, numpy and ffmpeg on PATH. Reads out/<chapter>/chapter.json (capture + tts.mjs)
-and writes out/videos/<chapter>.mp4 (+ .srt), out/videos/index.html and the whole series in one
-file, out/videos/tutoriels-insitu-complet.mp4 (chapters + subtitles, assembled without re-encoding).
+Needs Pillow, numpy and ffmpeg on PATH. Reads out/<lang>/<chapter>/chapter.json (capture + tts.mjs)
+and writes out/videos/<lang>/<chapter>.mp4 (+ .srt), out/videos/<lang>/index.html and the whole
+series in one file (chapters + subtitles, assembled without re-encoding); out/videos/index.html
+links the languages rendered so far.
 """
-import json, math, subprocess, sys, wave
+import json, math, os, subprocess, sys, wave
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / 'out'
-VIDEOS = OUT / 'videos'
+LANG = 'en' if os.environ.get('TUTO_LANG') == 'en' else 'fr'
+OUT = HERE / 'out' / LANG
+VIDEOS_ROOT = HERE / 'out' / 'videos'
+VIDEOS = VIDEOS_ROOT / LANG
+
+# Texts drawn by the renderer / written in the player page
+TEXT = {
+    'fr': {'chapter': 'CHAPITRE', 'series': 'TUTORIEL INSITU · CHAPITRE', 'title': 'Tutoriels InSitu', 'srt_lang': 'fre',
+           'complete': 'tutoriels-insitu-complet', 'lang_name': 'Français',
+           'lead': 'Toute la plateforme, de la création d’une quête au suivi des résultats. Sous-titres disponibles dans le lecteur.',
+           'download': 'Télécharger la série complète en une vidéo', 'videos': 'vidéo(s)'},
+    'en': {'chapter': 'CHAPTER', 'series': 'INSITU TUTORIAL · CHAPTER', 'title': 'InSitu tutorials', 'srt_lang': 'eng',
+           'complete': 'insitu-tutorials-complete', 'lang_name': 'English',
+           'lead': 'The whole platform, from creating a quest to following the results. Subtitles available in the player.',
+           'download': 'Download the whole series as one video', 'videos': 'video(s)'},
+}
+T = TEXT[LANG]
 W, H, FPS = 1600, 900, 25
 RATE = 24000
 ACCENT = (251, 191, 36)      # highlight / ripple (amber, readable on dark and light screens)
@@ -106,7 +122,7 @@ class Layout:
         x0, y0 = int(self.ox), int(self.oy)
         d.rounded_rectangle([x0 - 16, y0 - 16, x0 + self.pw + 16, y0 + self.ph + 16], radius=54, fill=(4, 4, 6), outline=(60, 62, 70), width=2)
         num, title = self.chapter['id'].split('-', 1)[0], self.chapter['title']
-        d.text((110, 300), f'CHAPITRE {int(num)}', font=font(26, True), fill=ACCENT)
+        d.text((110, 300), f"{T['chapter']} {int(num)}", font=font(26, True), fill=ACCENT)
         y = 350
         for line in wrap(d, title, font(52, True), 560):
             d.text((110, y), line, font=font(52, True), fill=(245, 245, 247)); y += 64
@@ -140,7 +156,7 @@ def title_card(chapter):
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([110, 330, 118, 560], radius=4, fill=ACCENT)
     num = int(chapter['id'].split('-', 1)[0])
-    d.text((150, 330), f'TUTORIEL INSITU · CHAPITRE {num}', font=font(28, True), fill=ACCENT)
+    d.text((150, 330), f"{T['series']} {num}", font=font(28, True), fill=ACCENT)
     y = 380
     for line in wrap(d, chapter['title'], font(76, True), 1300):
         d.text((150, y), line, font=font(76, True), fill=(245, 245, 247)); y += 92
@@ -233,7 +249,7 @@ def render_chapter(chapter_dir: Path):
         '-i', str(wav_path), '-i', str(srt_path),
         '-map', '0:v', '-map', '1:a', '-map', '2:s',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-b:a', '128k', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=fre',
+        '-c:a', 'aac', '-b:a', '128k', '-c:s', 'mov_text', '-metadata:s:s:0', f"language={T['srt_lang']}",
         '-movflags', '+faststart', '-shortest', str(out),
     ], stdin=subprocess.PIPE)
 
@@ -297,8 +313,8 @@ def render_chapter(chapter_dir: Path):
 
 
 INDEX = """<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tutoriels InSitu</title>
+<html lang="__LANG__"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0d12;--card:#14161c;--line:#262832;--fg:#f4f4f5;--muted:#a1a1aa;--accent:#fbbf24}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
@@ -312,7 +328,7 @@ button:hover{border-color:#3f3f46}button[aria-current=true]{border-color:var(--a
 .n{color:var(--accent);font-weight:700}.t{font-weight:600}.d{color:var(--muted);font-size:12px}
 @media (max-width:900px){main{grid-template-columns:1fr}ol{max-height:none}}
 </style></head><body>
-<header><h1>Tutoriels InSitu</h1><p>Toute la plateforme, de la création d’une quête au suivi des résultats. Sous-titres disponibles dans le lecteur. <a href="tutoriels-insitu-complet.mp4" download>Télécharger la série complète en une vidéo</a>.</p></header>
+<header><h1>__TITLE__</h1><p>__LEAD__ <a href="__COMPLETE__.mp4" download>__DOWNLOAD__</a>.</p></header>
 <main><section><video id="v" controls preload="metadata"></video><div id="now"><h2></h2><p></p></div></section><ol id="list"></ol></main>
 <script>
 const CH = __CHAPTERS__;
@@ -340,7 +356,7 @@ play(0, false);
 """
 
 
-COMPLETE = 'tutoriels-insitu-complet'
+COMPLETE = T['complete']
 
 
 def srt_time(t):
@@ -360,7 +376,7 @@ def assemble(chapters):
     out, srt_out = VIDEOS / f'{COMPLETE}.mp4', VIDEOS / f'{COMPLETE}.srt'
     concat, meta = VIDEOS / f'{COMPLETE}.concat.txt', VIDEOS / f'{COMPLETE}.ffmeta.txt'
     esc = lambda v: ''.join('\\' + ch if ch in '=;#\\\n' else ch for ch in v)  # ffmetadata escaping
-    lines, chapters_meta, cues, t = ['ffconcat version 1.0'], [';FFMETADATA1', 'title=Tutoriels InSitu'], [], 0.0
+    lines, chapters_meta, cues, t = ['ffconcat version 1.0'], [';FFMETADATA1', f"title={T['title']}"], [], 0.0
     for i, c in enumerate(chapters, 1):
         lines += [f"file '{c['id']}.mp4'", f"duration {c['duration']:.6f}"]
         chapters_meta += ['[CHAPTER]', 'TIMEBASE=1/1000', f'START={round(t * 1000)}',
@@ -380,7 +396,7 @@ def assemble(chapters):
         'ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(concat),
         '-i', str(meta), '-i', str(srt_out),
         '-map', '0:v', '-map', '0:a', '-map', '2:s', '-map_metadata', '1', '-map_chapters', '1',
-        '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=fre',
+        '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text', '-metadata:s:s:0', f"language={T['srt_lang']}",
         # Without a millisecond movie timescale the QuickTime chapter track overflows (garbled chapters).
         '-movie_timescale', '1000', '-movflags', '+faststart', str(out),
     ])
@@ -408,9 +424,27 @@ def main():
             chapters.append({'id': meta['id'], 'title': meta['title'], 'summary': meta['summary'], 'duration': dur})
     if chapters:
         assemble(chapters)
-    (VIDEOS / 'index.html').write_text(INDEX.replace('__CHAPTERS__', json.dumps(chapters, ensure_ascii=False)), encoding='utf-8')
+    page = INDEX
+    for k, v in {'__LANG__': LANG, '__TITLE__': T['title'], '__LEAD__': T['lead'], '__COMPLETE__': COMPLETE,
+                 '__DOWNLOAD__': T['download'], '__CHAPTERS__': json.dumps(chapters, ensure_ascii=False)}.items():
+        page = page.replace(k, v)
+    (VIDEOS / 'index.html').write_text(page, encoding='utf-8')
+    write_language_index()
     total = sum(c['duration'] for c in chapters)
-    print(f'{len(chapters)} vidéo(s), {int(total // 60)} min {int(total % 60):02d} s — {VIDEOS / "index.html"}')
+    print(f"{len(chapters)} {T['videos']}, {int(total // 60)} min {int(total % 60):02d} s — {VIDEOS / 'index.html'}")
+
+
+def write_language_index():
+    """out/videos/index.html: one link per rendered language."""
+    links = ''.join(f'<li><a href="{lang}/index.html">{TEXT[lang]["title"]} · {TEXT[lang]["lang_name"]}</a></li>'
+                    for lang in TEXT if (VIDEOS_ROOT / lang / 'index.html').exists())
+    (VIDEOS_ROOT / 'index.html').write_text(
+        '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>InSitu</title><style>:root{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;'
+        'background:#0b0d12;color:#f4f4f5;font:16px/1.5 system-ui,sans-serif}ul{list-style:none;padding:0;display:grid;gap:12px}'
+        'a{display:block;padding:16px 24px;border:1px solid #262832;border-radius:12px;background:#14161c;color:inherit;'
+        'text-decoration:none}a:hover{border-color:#fbbf24}</style></head><body><ul>' + links + '</ul></body></html>',
+        encoding='utf-8')
 
 
 if __name__ == '__main__':

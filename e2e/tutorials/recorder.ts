@@ -2,15 +2,23 @@
  * Tutorial recorder: drives the real app with Playwright and records, for each step, a
  * screenshot before the action, one after it, where the cursor goes and the narration.
  * render.py turns chapter.json + the voice files (tts.mjs) into a video.
+ *
+ * Narration, chapter titles, typed values and demo file names are written in French and
+ * translated here for another capture language (see lang.ts).
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
+import { LANG, tx } from './lang';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const OUT_DIR = join(HERE, 'out');
-export const ASSETS = join(HERE, 'assets');
+/** Captures of the current language: out/<lang>/<chapter>/. */
+export const OUT_DIR = join(HERE, 'out', LANG);
+/** Demo media of the current language (French: assets/, others: assets/<lang>/ with translated names). */
+export const ASSETS = LANG === 'fr' ? join(HERE, 'assets') : join(HERE, 'assets', LANG);
+/** Path of a demo file, by its French name. */
+export const asset = (frName: string) => join(ASSETS, tx(frName));
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -45,7 +53,7 @@ export class Recorder {
   private n = 0;
 
   constructor(private page: Page, meta: Omit<Chapter, 'steps'>) {
-    this.chapter = { ...meta, steps: [] };
+    this.chapter = { ...meta, title: tx(meta.title), summary: tx(meta.summary), steps: [] };
     this.dir = join(OUT_DIR, meta.id);
     rmSync(this.dir, { recursive: true, force: true }); // previous capture of this chapter
     mkdirSync(this.dir, { recursive: true });
@@ -75,7 +83,7 @@ export class Recorder {
 
   /** Chapter title card (drawn by the renderer) with its spoken introduction. */
   intro(narration: string) {
-    this.chapter.steps.push({ image: null, narration, action: 'none', hideCursor: true });
+    this.chapter.steps.push({ image: null, narration: tx(narration), action: 'none', hideCursor: true });
   }
 
   /** Explain the current screen, optionally pointing at (and highlighting) an element. */
@@ -83,7 +91,7 @@ export class Recorder {
     const { box, cursor } = await this.locate(target);
     const image = await this.shot();
     this.chapter.steps.push({
-      image, narration, cursor, box: opts.highlight === false ? undefined : box,
+      image, narration: tx(narration), cursor, box: opts.highlight === false ? undefined : box,
       action: target ? 'point' : 'none', hideCursor: opts.hideCursor,
     });
   }
@@ -96,30 +104,30 @@ export class Recorder {
     if (opts.waitFor) await opts.waitFor();
     await this.settle(opts.settle);
     const after = await this.shot();
-    this.chapter.steps.push({ image, after, narration, cursor, box: opts.highlight ? box : undefined, action: 'click' });
+    this.chapter.steps.push({ image, after, narration: tx(narration), cursor, box: opts.highlight ? box : undefined, action: 'click' });
   }
 
-  /** Move to a field, type a value, show it filled. */
+  /** Move to a field, type a value (French source, translated), show it filled. */
   async fill(target: Locator, value: string, narration: string, opts: { press?: string; waitFor?: () => Promise<unknown> } = {}) {
     const { box, cursor } = await this.locate(target);
     const image = await this.shot();
-    await target.fill(value);
+    await target.fill(tx(value));
     if (opts.press) await target.press(opts.press);
     if (opts.waitFor) await opts.waitFor();
     await this.settle(300);
     const after = await this.shot();
-    this.chapter.steps.push({ image, after, narration, cursor, box, action: 'type' });
+    this.chapter.steps.push({ image, after, narration: tx(narration), cursor, box, action: 'type' });
   }
 
   /** Point at a visible control (button / drop zone) while a file is set on its <input type=file>. */
   async upload(visible: Locator, input: Locator, file: string | string[], narration: string, opts: { waitFor?: () => Promise<unknown> } = {}) {
     const { box, cursor } = await this.locate(visible);
     const image = await this.shot();
-    await input.setInputFiles(Array.isArray(file) ? file.map((f) => join(ASSETS, f)) : join(ASSETS, file));
+    await input.setInputFiles(Array.isArray(file) ? file.map(asset) : asset(file));
     if (opts.waitFor) await opts.waitFor();
     await this.settle(500);
     const after = await this.shot();
-    this.chapter.steps.push({ image, after, narration, cursor, box, action: 'click' });
+    this.chapter.steps.push({ image, after, narration: tx(narration), cursor, box, action: 'click' });
   }
 
   /** Generic: point at `target`, run `action`, show the result. */
@@ -129,7 +137,7 @@ export class Recorder {
     await action();
     await this.settle(opts.settle);
     const after = await this.shot();
-    this.chapter.steps.push({ image, after, narration, cursor, box: opts.highlight === false ? undefined : box, action: target ? kind : 'none' });
+    this.chapter.steps.push({ image, after, narration: tx(narration), cursor, box: opts.highlight === false ? undefined : box, action: target ? kind : 'none' });
   }
 
   /** Run an action whose result is shown, narrated, with no cursor movement (e.g. a page change). */
@@ -138,7 +146,7 @@ export class Recorder {
     await action();
     await this.settle(opts.settle);
     const after = await this.shot();
-    this.chapter.steps.push({ image, after, narration, action: 'none' });
+    this.chapter.steps.push({ image, after, narration: tx(narration), action: 'none' });
   }
 
   save() {

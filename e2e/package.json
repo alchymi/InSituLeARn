@@ -13,7 +13,11 @@
     "tutorials:capture": "playwright test -c playwright.tutorials.config.ts",
     "tutorials:voice": "node tutorials/tts.mjs",
     "tutorials:render": "python tutorials/render.py",
-    "tutorials": "pnpm tutorials:capture && pnpm tutorials:voice && pnpm tutorials:render"
+    "tutorials": "pnpm tutorials:capture && pnpm tutorials:voice && pnpm tutorials:render",
+    "tutorials:capture:en": "node tutorials/with-lang.mjs en playwright test -c playwright.tutorials.config.ts",
+    "tutorials:voice:en": "node tutorials/with-lang.mjs en node tutorials/tts.mjs",
+    "tutorials:render:en": "node tutorials/with-lang.mjs en python tutorials/render.py",
+    "tutorials:en": "pnpm tutorials:capture:en && pnpm tutorials:voice:en && pnpm tutorials:render:en"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

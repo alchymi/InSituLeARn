@@ -1,22 +1,26 @@
 // Narration of the tutorials with fal.ai (google/gemini-3.8-flash-tts).
 //
-//   FAL_KEY=… node tutorials/tts.mjs          (or FAL_KEY_FILE=path, default ../tocken.git)
+//   FAL_KEY=… node tutorials/tts.mjs          (or FAL_KEY_FILE=path, default ../tocken.git; TUTO_LANG=en)
 //
-// One WAV per step, cached by hash(voice + style + text) in out/.tts-cache: re-running after a
-// UI change only voices the new or edited sentences. Adds `audio` + `duration` to each step of
-// out/<chapter>/chapter.json. Optional: TUTO_VOICE (default Achird), TUTO_STYLE.
+// One WAV per step, cached by hash(voice + style + text) in out/.tts-cache (shared by all
+// languages): re-running after a UI change only voices the new or edited sentences. Adds `audio`
+// + `duration` to each step of out/<lang>/<chapter>/chapter.json. Optional: TUTO_VOICE (default
+// Achird), TUTO_STYLE (default: per language, below).
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, 'out');
-const CACHE = join(OUT, '.tts-cache');
+const LANG = process.env.TUTO_LANG === 'en' ? 'en' : 'fr';
+const OUT = join(HERE, 'out', LANG);
+const CACHE = join(HERE, 'out', '.tts-cache');
 const ENDPOINT = 'https://fal.run/google/gemini-3.8-flash-tts';
 const VOICE = process.env.TUTO_VOICE || 'Achird';
-const STYLE = process.env.TUTO_STYLE
-  || 'Français de France. Voix chaleureuse et claire d’une personne qui présente un logiciel en formation : rythme posé, ton encourageant, articulation nette, sans emphase excessive.';
+const STYLE = process.env.TUTO_STYLE || {
+  fr: 'Français de France. Voix chaleureuse et claire d’une personne qui présente un logiciel en formation : rythme posé, ton encourageant, articulation nette, sans emphase excessive.',
+  en: 'Clear, neutral international English. Warm voice of someone presenting software in a training session: steady pace, encouraging tone, crisp articulation, no exaggerated emphasis.',
+}[LANG];
 
 function falKey() {
   if (process.env.FAL_KEY) return process.env.FAL_KEY.trim();
@@ -80,7 +84,7 @@ for (const id of chapters) {
   files[id] = { path, chapter };
   for (const step of chapter.steps) {
     const hash = createHash('sha1').update(`${VOICE}\n${STYLE}\n${step.narration}`).digest('hex').slice(0, 16);
-    step.audio = `../.tts-cache/${hash}.wav`;
+    step.audio = `../../.tts-cache/${hash}.wav`;
     const wavPath = join(CACHE, `${hash}.wav`);
     if (!existsSync(wavPath)) jobs.push({ wavPath, text: step.narration, step });
   }

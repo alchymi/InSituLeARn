@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import base from './playwright.config';
 import { makeQrVideo } from './scripts/make-qr-video';
 import { OUT_DIR } from './tutorials/recorder';
+import { BROWSER_LOCALE } from './tutorials/lang';
 
 /**
  * Tutorial capture (pnpm tutorials:capture): same isolated harness as the e2e suite, with a
  * fresh database, but the editor shows a neutral public URL in links / QR codes (the learner
  * app only reads the PATH of a scanned QR code, so scanning still works).
  * Chapters run in order: editor → learner (fake camera) → admin.
+ * TUTO_LANG=en captures the English version (browser locale en-GB, see tutorials/lang.ts).
  */
 export const TUTO_PUBLIC_URL = 'https://ar.example.com';
 const camera = join(OUT_DIR, 'camera.y4m');
@@ -25,7 +27,7 @@ export default defineConfig({
   retries: 0,
   timeout: 15 * 60_000,
   reporter: 'list',
-  use: { ...base.use, trace: 'off', locale: 'fr-FR', actionTimeout: 30_000, navigationTimeout: 60_000 },
+  use: { ...base.use, trace: 'off', locale: BROWSER_LOCALE, actionTimeout: 30_000, navigationTimeout: 60_000 },
   expect: { timeout: 30_000 },
   projects: [
     { name: 'tuto-editor', testMatch: /editor\.tuto\.ts/, use: desktop },
