@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
 import { sanitizeRichHtml } from '../lib/sanitize';
+import { i18n } from '../i18n';
 
 interface QuillEditorProps {
   value: string;
@@ -20,7 +21,7 @@ export function QuillEditor({ value, onChange, placeholder }: QuillEditorProps) 
 
     const editor = new Quill(containerRef.current, {
       theme: 'snow',
-      placeholder: placeholder || 'Écris ton contenu…',
+      placeholder: placeholder || i18n.t('quill.placeholder'),
       modules: {
         toolbar: [
           [{ header: [2, 3, false] }],

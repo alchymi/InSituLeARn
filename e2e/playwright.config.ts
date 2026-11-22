@@ -29,11 +29,13 @@ export default defineConfig({
   use: {
     trace: 'retain-on-failure',
     ignoreHTTPSErrors: true, // apprenant dev server uses a self-signed cert
+    // The apps follow the browser language (FR / DE / EN): tests locate elements by their French texts.
+    locale: 'fr-FR',
   },
   projects: [
     {
       name: 'api',
-      testMatch: /rules\.spec\.ts/,
+      testMatch: /(rules|i18n)\.spec\.ts/,
     },
     {
       name: 'desktop-chrome',

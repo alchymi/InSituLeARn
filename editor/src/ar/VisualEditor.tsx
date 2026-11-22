@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -31,6 +32,7 @@ function readTransform(obj: THREE.Object3D): TransformValues {
 }
 
 export function VisualEditor({ target, contents, onContentChanged }: VisualEditorProps) {
+  const { t } = useTranslation();
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -369,7 +371,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
 
       {/* Top-left toolbar — mode */}
       <div className="absolute top-3 left-3 flex items-center gap-1 bg-[#0E0E11]/85 backdrop-blur-md border border-white/10 rounded-lg p-1 shadow-lg">
-        <ModeButton active={mode === 'translate'} onClick={() => setMode('translate')} title="Translater (W)">
+        <ModeButton active={mode === 'translate'} onClick={() => setMode('translate')} title={t('visual.modeTranslate')}>
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8">
             <polyline points="5 9 2 12 5 15" />
             <polyline points="9 5 12 2 15 5" />
@@ -379,13 +381,13 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
             <line x1="12" y1="2" x2="12" y2="22" />
           </svg>
         </ModeButton>
-        <ModeButton active={mode === 'rotate'} onClick={() => setMode('rotate')} title="Tourner (E)">
+        <ModeButton active={mode === 'rotate'} onClick={() => setMode('rotate')} title={t('visual.modeRotate')}>
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8">
             <polyline points="1 4 1 10 7 10" />
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
           </svg>
         </ModeButton>
-        <ModeButton active={mode === 'scale'} onClick={() => setMode('scale')} title="Échelle (R)">
+        <ModeButton active={mode === 'scale'} onClick={() => setMode('scale')} title={t('visual.modeScale')}>
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8">
             <path d="M15 3h6v6" />
             <path d="M9 21H3v-6" />
@@ -398,11 +400,11 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
       {/* Top-right — content list mini */}
       <div className="absolute top-3 right-3 bg-[#0E0E11]/85 backdrop-blur-md border border-white/10 rounded-lg shadow-lg overflow-hidden max-w-[200px]">
         <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-zinc-500 font-medium border-b border-white/[0.06]">
-          Contenus · {contents.length}
+          {t('visual.contents')} · {contents.length}
         </div>
         <div className="max-h-48 overflow-y-auto scrollbar-thin">
           {contents.length === 0 && (
-            <p className="text-[11px] text-zinc-500 px-3 py-3">Aucun contenu</p>
+            <p className="text-[11px] text-zinc-500 px-3 py-3">{t('visual.noContent')}</p>
           )}
           {contents.map((c) => (
             <button
@@ -413,7 +415,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
               }`}
             >
               <span className="text-zinc-500 mr-1.5 text-[10px]">{c.type}</span>
-              {c.title || <span className="text-zinc-500 italic">sans titre</span>}
+              {c.title || <span className="text-zinc-500 italic">{t('visual.untitled')}</span>}
             </button>
           ))}
         </div>
@@ -421,7 +423,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
 
       {/* Bottom-left status */}
       <div className="absolute bottom-3 left-3 flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#0E0E11]/85 backdrop-blur-md border border-white/10 text-[11px] text-zinc-500">
-        <span className="font-mono">unité 1 = largeur cible</span>
+        <span className="font-mono">{t('visual.unitHint')}</span>
         {selectedContent && (
           <>
             <span className="text-zinc-700">·</span>
@@ -435,26 +437,26 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
       {/* Bottom-right saving indicator */}
       <div className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-[#0E0E11]/85 backdrop-blur-md border border-white/10 flex items-center gap-2 text-[11px]">
         <span className={`w-1.5 h-1.5 rounded-full ${saving ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
-        <span className="text-zinc-400">{saving ? 'Sauvegarde…' : 'À jour'}</span>
+        <span className="text-zinc-400">{saving ? t('visual.saving') : t('visual.upToDate')}</span>
       </div>
     </div>
 
     {/* Right properties panel */}
     <aside className="w-72 shrink-0 border-l border-white/[0.08] overflow-y-auto scrollbar-thin p-4 bg-[#0A0A0C]">
-      <p className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">Propriétés</p>
+      <p className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">{t('visual.properties')}</p>
       {!transform || !selectedContent ? (
         <p className="mt-3 text-[12px] text-zinc-500">
-          Aucun contenu sélectionné. Clique sur un objet dans la scène ou dans la liste.
+          {t('visual.noSelection')}
         </p>
       ) : (
         <>
           <div className="mt-3 p-3 rounded-lg bg-blue-500/[0.06] border border-blue-500/20">
             <p className="text-[11px] uppercase tracking-wider text-blue-400 font-medium">{selectedContent.type}</p>
-            <p className="mt-0.5 text-[13px] font-medium truncate">{selectedContent.title || <span className="text-zinc-500 italic">sans titre</span>}</p>
+            <p className="mt-0.5 text-[13px] font-medium truncate">{selectedContent.title || <span className="text-zinc-500 italic">{t('visual.untitled')}</span>}</p>
             <p className="text-[10px] font-mono text-zinc-500 mt-0.5">{selectedContent.id.slice(0, 12)}</p>
           </div>
 
-          <PropGroup label="Position">
+          <PropGroup label={t('visual.position')}>
             <Vec3Inputs
               prefix={['x', 'y', 'z']}
               values={[transform.px, transform.py, transform.pz]}
@@ -463,7 +465,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
             />
           </PropGroup>
 
-          <PropGroup label="Rotation (°)">
+          <PropGroup label={t('visual.rotation')}>
             <Vec3Inputs
               prefix={['x', 'y', 'z']}
               values={[transform.rx, transform.ry, transform.rz]}
@@ -473,7 +475,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
           </PropGroup>
 
           <PropGroup
-            label="Échelle"
+            label={t('visual.scale')}
             extra={
               <label className="flex items-center gap-1.5 text-[10px] text-zinc-500 cursor-pointer">
                 <input
@@ -482,7 +484,7 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
                   onChange={(e) => setUniformScale(e.target.checked)}
                   className="accent-blue-500"
                 />
-                Uniforme
+                {t('visual.uniform')}
               </label>
             }
           >
@@ -503,13 +505,12 @@ export function VisualEditor({ target, contents, onContentChanged }: VisualEdito
                 <path d="M3 12a9 9 0 1 0 9-9" />
                 <polyline points="3 4 3 10 9 10" />
               </svg>
-              Réinitialiser le transform
+              {t('visual.reset')}
             </button>
           </div>
 
           <p className="mt-5 text-[10px] text-zinc-600 leading-relaxed">
-            Position en unités de plan (1 = largeur cible). Rotation en degrés.
-            Pour un réglage fin, utilise ces champs ; le gizmo 3D est mieux pour le grain large.
+            {t('visual.help')}
           </p>
         </>
       )}

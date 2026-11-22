@@ -513,6 +513,15 @@ test.describe('PocketBase API rules', () => {
       await expectRejected(alice.pb.collection('users').update(alice.id, { defaultTheme: '<script>' }));
       await expectRejected(mallory.pb.collection('users').update(alice.id, { defaultBrandName: 'Mallory' }));
     });
+
+    test('an editor sets their own interface language (fr / de / en only), nobody else can', async () => {
+      for (const language of ['de', 'en', 'fr', '']) {
+        expect((await alice.pb.collection('users').update(alice.id, { language })).language).toBe(language);
+      }
+      await expectRejected(alice.pb.collection('users').update(alice.id, { language: 'xx' }));
+      await expectRejected(alice.pb.collection('users').update(alice.id, { language: '<b>' }));
+      await expectRejected(mallory.pb.collection('users').update(alice.id, { language: 'en' }));
+    });
   });
 
   test.describe('legitimate editor operations keep working', () => {

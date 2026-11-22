@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { startQrScan } from '../lib/qrScan';
+import { UserError } from '../lib/errors';
+import { i18n } from '../i18n';
 
 /**
  * Plain camera + QR detection, for quests without AR image spots.
@@ -25,7 +27,7 @@ export function QrCamera({
 
     (async () => {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Caméra indisponible sur ce navigateur (HTTPS requis).');
+        if (!navigator.mediaDevices?.getUserMedia) throw new UserError(i18n.t('camera.unsupported'));
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },

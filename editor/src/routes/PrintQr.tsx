@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { pb } from '../lib/pb';
 import { getConfig } from '../lib/config';
@@ -13,6 +14,7 @@ import { Spinner } from '../ui';
  */
 export default function PrintQrPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const publicAppUrl = getConfig('PUBLIC_APP_URL', '');
 
   const { data, isLoading } = useQuery({
@@ -25,30 +27,30 @@ export default function PrintQrPage() {
           sort: 'order,created',
         }),
       ]);
-      return { quest, spots: targets.filter((t) => spotKind(t) === 'qr') };
+      return { quest, spots: targets.filter((s) => spotKind(s) === 'qr') };
     },
     enabled: !!id,
   });
 
   if (isLoading || !data) {
-    return <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> Chargement…</div>;
+    return <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> {t('common.loading')}</div>;
   }
   const { quest, spots } = data;
 
   return (
     <div className="min-h-full bg-white text-zinc-900">
       <div className="print:hidden border-b border-zinc-200 px-8 h-14 flex items-center gap-4 bg-zinc-50">
-        <Link to={`/quests/${quest.id}`} className="text-[12px] text-zinc-500 hover:text-zinc-900">← Retour à la quête</Link>
-        <p className="text-[12px] text-zinc-500 flex-1">{spots.length} QR spot{spots.length > 1 ? 's' : ''} · format A4, une carte par spot</p>
+        <Link to={`/quests/${quest.id}`} className="text-[12px] text-zinc-500 hover:text-zinc-900">← {t('common.backToQuest')}</Link>
+        <p className="text-[12px] text-zinc-500 flex-1">{t('print.summary', { count: spots.length })}</p>
         <button onClick={() => window.print()} className="h-9 px-4 rounded-lg bg-blue-600 text-white text-[13px] font-medium hover:bg-blue-700">
-          Imprimer
+          {t('print.print')}
         </button>
       </div>
 
       <div className="p-8 print:p-0 grid grid-cols-2 gap-6 print:gap-4 max-w-4xl mx-auto">
         <PrintCard
           title={quest.title}
-          subtitle="Scanne pour commencer la quête"
+          subtitle={t('print.questSubtitle')}
           value={questUrl(publicAppUrl, quest.id)}
           highlight
         />
@@ -56,7 +58,7 @@ export default function PrintQrPage() {
           <PrintCard
             key={s.id}
             title={s.name}
-            subtitle={`${quest.title} · scanne avec l'app InSitu ou l'appareil photo`}
+            subtitle={t('print.spotSubtitle', { quest: quest.title })}
             value={spotUrl(publicAppUrl, s.id)}
           />
         ))}

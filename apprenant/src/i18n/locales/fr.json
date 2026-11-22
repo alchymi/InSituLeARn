@@ -1,0 +1,259 @@
+{
+  "language": {
+    "label": "Langue"
+  },
+  "common": {
+    "back": "Retour",
+    "cancel": "Annuler",
+    "open": "Ouvrir",
+    "close": "Fermer"
+  },
+  "home": {
+    "editorArea": "Espace éditeur",
+    "badge": "WebAR · sans installation",
+    "heroTitle1": "La formation en situation,",
+    "heroTitle2": "posée dans le réel.",
+    "heroText": "Pose des images cibles dans un lieu physique. Édite leur contenu en quelques clics. Partage un lien. N'importe qui scanne avec son téléphone — la pédagogie apparaît ancrée à l'objet, à la machine ou au panneau, en réalité augmentée.",
+    "startCreating": "Commencer à créer une quête",
+    "editorLinkMissing": "Lien éditeur non configuré (ADMIN_APP_URL)",
+    "openLink": "Ou ouvre un lien <code/> reçu d'un éditeur.",
+    "steps": {
+      "targets": { "title": "Place les cibles", "hint": "Affiche, machine, panneau — n'importe quelle image détaillée." },
+      "content": { "title": "Édite le contenu", "hint": "Texte, carte info riche, modèle 3D, embed, image — positionné en 3D." },
+      "share": { "title": "Partage le lien", "hint": "WebAR sur Android Chrome et iOS Safari. Aucune installation requise." }
+    },
+    "featuresTitle": "Ce que tu peux faire",
+    "featuresIntro": "Une plateforme légère, open source, pensée pour l'in situ learning. Tout reste chez toi — self-hosting, pas de SaaS propriétaire.",
+    "features": {
+      "quests": { "title": "Quêtes à débloquer", "body": "Chaque cible débloque du contenu. La progression se conserve dans le navigateur. Une photo souvenir est capturée à chaque découverte." },
+      "wysiwyg": { "title": "Édition WYSIWYG en 3D", "body": "Glisse, tourne, redimensionne les contenus sur un canvas Three.js. L'apprenant verra exactement la même chose, ancré sur ton image cible." },
+      "rich": { "title": "Contenus riches", "body": "Texte, cartes mises en forme (Quill), images, modèles 3D GLB, embeds iframe externes — au choix par target." },
+      "multiEditor": { "title": "Multi-éditeur", "body": "Inscription libre. Chaque éditeur gère ses propres quêtes. Compatible Authentik si tu veux brancher du SSO plus tard." },
+      "selfHosted": { "title": "Self-hosted", "body": "PocketBase, Three.js, MindAR. Docker. Aucun lock-in sur un service tiers. Tes données restent à demeure." },
+      "mobile": { "title": "Compatible mobile réel", "body": "Tracking image MindAR. Aucune installation, aucune app à publier — juste un lien et une caméra." }
+    },
+    "footer": "InSitu AR · plateforme WebAR pédagogique self-hosted"
+  },
+  "quest": {
+    "loading": "Chargement de la quête…",
+    "unavailable": "Quête indisponible",
+    "notFound": "Cette quête n'existe pas ou n'est pas publique.",
+    "loadError": "Erreur de chargement",
+    "reset": "Réinitialiser",
+    "resetConfirm": "Réinitialiser ta progression pour cette quête ?",
+    "logoAlt": "Logo",
+    "discovered_one": "découvert",
+    "discovered_other": "découverts",
+    "completed": "Complétée",
+    "quizRequired": "Quiz obligatoires :",
+    "quizBonus": "Quiz bonus :",
+    "noSpots": "Cette quête n'a pas encore de spot.",
+    "scan": "Scanner",
+    "continueScan": "Continuer le scan",
+    "rescan": "Rescanner",
+    "slot": {
+      "open": "Ouvrir la fiche {{name}}",
+      "quiz": "quiz",
+      "bonus": "bonus",
+      "souvenir": "souvenir",
+      "lockedQr": "Spot QR à découvrir",
+      "lockedAr": "Spot AR à découvrir"
+    }
+  },
+  "fiche": {
+    "myFiches": "Mes fiches",
+    "collected": "Fiche collectée",
+    "collectedCount_one": "{{count}} / {{total}} collectée",
+    "collectedCount_other": "{{count}} / {{total}} collectées",
+    "openCollected": "Ouvrir la fiche collectée {{name}}",
+    "items_one": "{{count}} élément",
+    "items_other": "{{count}} éléments",
+    "toDiscover": "Fiche à découvrir",
+    "findInMyFiches": "à retrouver dans « Mes fiches »",
+    "notCollectedTitle": "Fiche pas encore collectée",
+    "notCollectedText": "Découvre ce spot pour la récupérer."
+  },
+  "toast": {
+    "newDiscovery": "Nouveau découvert",
+    "questComplete": "Quête terminée",
+    "questCompleteText": "Bravo, tu as tout validé !",
+    "spotNotFound": "Spot introuvable",
+    "spotNotFoundText": "Ce QR code ne correspond à aucun spot actif de cette quête.",
+    "otherQuest": "Autre quête",
+    "otherQuestSpotText": "Ce QR code appartient à une autre quête.",
+    "otherQuestText": "Ce QR code ouvre une autre quête.",
+    "spotInactive": "Spot inactif",
+    "spotInactiveText": "Ce QR code ne correspond à aucun spot actif.",
+    "alreadyInQuest": "Tu es déjà dans cette quête",
+    "unknownQr": "QR code non reconnu",
+    "unknownQrText": "Ce n'est pas un QR code InSitu."
+  },
+  "scan": {
+    "starting": "Démarrage de la caméra…",
+    "ready": "Prêt",
+    "initializing": "Initialisation…",
+    "aimImage": "Cadre une image cible",
+    "aimImageOrQr": "Cadre une image ou un QR code",
+    "aimQr": "Vise un QR code",
+    "targetFound": "Cible trouvée",
+    "targetLost": "Cible perdue",
+    "help": "Aide",
+    "helpText": "Aide : cadre l'image cible à 30–80 cm. Éclairage homogène.",
+    "viewSheet": "Voir la fiche",
+    "cameraStartFailed": "Échec démarrage caméra",
+    "cameraAccessFailed": "Impossible d'accéder à la caméra"
+  },
+  "camera": {
+    "unsupported": "Caméra indisponible sur ce navigateur (HTTPS requis).",
+    "denied": "Accès à la caméra refusé — autorise-le dans les réglages du navigateur.",
+    "notFound": "Aucune caméra trouvée sur cet appareil.",
+    "busy": "La caméra est utilisée par une autre application."
+  },
+  "spot": {
+    "close": "Fermer la fiche",
+    "kindQr": "Spot QR",
+    "kindAr": "Spot AR",
+    "empty": "Ce spot n'a pas encore de contenu.",
+    "fullscreen": "Plein écran"
+  },
+  "media": {
+    "content": "Contenu",
+    "video": "Vidéo",
+    "audio": "Audio",
+    "document": "Document",
+    "model3d": "Modèle 3D",
+    "interactive": "Contenu interactif",
+    "openExternal": "Ouvrir ↗",
+    "glbHint": "Glisse pour tourner · pince pour zoomer",
+    "download": "Télécharger",
+    "downloadName": "Télécharger {{name}}",
+    "loadingModel": "Chargement du modèle 3D…",
+    "modelError": "Impossible de charger le modèle."
+  },
+  "ar": {
+    "emptyCard": "(carte vide)"
+  },
+  "quiz": {
+    "label": "Quiz",
+    "questionCount_one": "{{count}} question",
+    "questionCount_other": "{{count}} questions",
+    "required": "Obligatoire",
+    "optional": "Facultatif",
+    "defaultTitle": "Vérifie ce que tu as retenu",
+    "best": "Meilleur score : {{percent}} %",
+    "bestPassed": "Meilleur score : {{percent}} % · validé",
+    "start": "Commencer le quiz",
+    "retake": "Refaire le quiz",
+    "progress": "Question {{current}} / {{total}}",
+    "multiple": "Plusieurs réponses possibles",
+    "previous": "Précédente",
+    "next": "Question suivante",
+    "submit": "Valider mes réponses",
+    "grading": "Correction…",
+    "retry": "Réessayer",
+    "percent": "{{percent}} %",
+    "score_one": "{{count}} / {{max}} bonne réponse",
+    "score_other": "{{count}} / {{max}} bonnes réponses",
+    "passed": "Quiz validé, bravo !",
+    "notPassed": "Pas encore : il faut {{percent}} % pour valider.",
+    "correct": "juste",
+    "wrong": "faux",
+    "expected": "Réponse attendue : {{answers}}",
+    "restart": "Recommencer",
+    "errors": {
+      "network": "Envoi impossible — vérifie ta connexion.",
+      "cardRequired": "Une carte apprenant est requise.",
+      "notFound": "Quiz introuvable.",
+      "noQuestion": "Ce quiz n'a pas de question."
+    }
+  },
+  "card": {
+    "title": "Carte apprenant",
+    "chip": "Ma carte",
+    "scanHint": "Vise le QR code de ta carte",
+    "noPersonalData": "aucune donnée personnelle collectée",
+    "fichesIntro": "Collectées en découvrant les spots, gardées avec ta carte.",
+    "none": {
+      "title": "Pas encore de carte",
+      "text": "Ta carte apprenant est créée automatiquement à ta première découverte. Elle garde ta progression et tes résultats de quiz, sans email ni mot de passe.",
+      "create": "Créer ma carte maintenant"
+    },
+    "have": {
+      "title": "J'ai déjà une carte",
+      "text": "Reprends ta progression sur ce téléphone.",
+      "scan": "Scanner ma carte",
+      "type": "Saisir le code"
+    },
+    "view": {
+      "header": "Carte apprenant · InSitu",
+      "code": "Code",
+      "qrLabel": "QR code de la carte",
+      "hint": "Scanne ce QR code pour reprendre ta progression sur un autre appareil. Garde-le pour toi : il donne accès à tes résultats."
+    },
+    "actions": {
+      "saveImage": "Enregistrer ma carte (image)",
+      "shareTitle": "Ma carte apprenant InSitu",
+      "fileName": "carte-insitu-{{code}}.png",
+      "displayName": "Nom affiché",
+      "ok": "OK",
+      "nameSaved": "Nom enregistré.",
+      "key": "Clé de la carte :",
+      "show": "afficher",
+      "keyHint": "Code + clé permettent de saisir la carte à la main.",
+      "forget": "Oublier sur cet appareil",
+      "forgetConfirm": "Oublier la carte sur cet appareil ? Tu pourras la reprendre avec son QR code.",
+      "delete": "Supprimer ma carte",
+      "deleteConfirm": "Supprimer définitivement la carte, ta progression et tes résultats ?"
+    },
+    "incoming": {
+      "title": "Utiliser la carte <mono>{{code}}</mono> ?",
+      "same": "C'est déjà la carte de cet appareil.",
+      "replace": "La carte actuelle ({{code}}) sera oubliée sur cet appareil — garde son QR code si tu veux la reprendre.",
+      "restore": "Ta progression et tes résultats associés à cette carte seront repris sur cet appareil.",
+      "use": "Utiliser"
+    },
+    "type": {
+      "code": "Code (8 caractères)",
+      "key": "Clé (16 caractères)",
+      "submit": "Valider"
+    },
+    "png": {
+      "header": "CARTE APPRENANT · INSITU",
+      "code": "CODE",
+      "hint": "Scanne le QR code pour reprendre ta progression.",
+      "key": "Clé : {{key}}"
+    },
+    "errors": {
+      "wrongCredentials": "Code ou clé incorrects (ou carte supprimée).",
+      "failed": "Échec",
+      "createFailed": "Échec de la création",
+      "cannotCreate": "Impossible de créer la carte apprenant",
+      "cameraUnavailable": "Caméra indisponible."
+    }
+  },
+  "redirect": {
+    "unknownQr": "QR code inconnu",
+    "unknownQrText": "Ce spot n'existe pas, ou sa quête n'est pas publiée."
+  },
+  "docKind": {
+    "pdf": "PDF",
+    "text": "Document",
+    "sheet": "Tableur",
+    "slides": "Présentation",
+    "image": "Image",
+    "video": "Vidéo",
+    "audio": "Audio",
+    "archive": "Archive",
+    "link": "Lien",
+    "file": "Fichier"
+  },
+  "themes": {
+    "nuit": { "name": "Nuit", "description": "Sombre et sobre — le thème d’origine." },
+    "clair": { "name": "Clair institutionnel", "description": "Fond clair, lisible en plein jour." },
+    "atelier": { "name": "Atelier", "description": "Graphite et jaune sécurité — industrie, maintenance." },
+    "foret": { "name": "Forêt", "description": "Verts profonds — nature, environnement, patrimoine." },
+    "ocean": { "name": "Océan", "description": "Bleu-vert profond — sciences, musées." },
+    "ludique": { "name": "Ludique", "description": "Violet et typographie arrondie — jeunes publics." },
+    "list": { "name": "LIST", "description": "Blanc et encre, titres Bebas Neue — charte du LIST." }
+  }
+}

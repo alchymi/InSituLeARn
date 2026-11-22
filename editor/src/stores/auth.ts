@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { pb } from '../lib/pb';
 import type { UserRecord } from '../types';
+import { currentLang, isLang, setLanguage } from '../i18n';
+
+/** The language saved on the account wins over this browser's (same editor on every device). */
+function applyAccountLanguage(user: UserRecord | null) {
+  if (user && isLang(user.language) && user.language !== currentLang()) void setLanguage(user.language);
+}
 
 interface AuthState {
   user: UserRecord | null;
@@ -18,7 +24,9 @@ export const isSuperAdmin = (user: UserRecord | null) => user?.role === 'admin';
 export const useAuth = create<AuthState>((set) => {
   // Hydrate listener
   pb.authStore.onChange(() => {
-    set({ user: (pb.authStore.model as UserRecord | null) ?? null });
+    const user = (pb.authStore.model as UserRecord | null) ?? null;
+    set({ user });
+    applyAccountLanguage(user);
   }, false);
 
   return {
@@ -28,7 +36,9 @@ export const useAuth = create<AuthState>((set) => {
     hydrate: () => {
       // PB SDK restores the session from localStorage on import. Refresh it in the
       // background so role changes (e.g. promoted to super admin) are picked up.
-      set({ user: (pb.authStore.model as UserRecord | null) ?? null, ready: true });
+      const user = (pb.authStore.model as UserRecord | null) ?? null;
+      set({ user, ready: true });
+      applyAccountLanguage(user);
       if (pb.authStore.isValid) {
         pb.collection('users').authRefresh().catch((err) => {
           if ((err as { status?: number }).status === 401 || (err as { status?: number }).status === 404) pb.authStore.clear();

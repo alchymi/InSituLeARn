@@ -1,6 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
 import { APPRENANT_URL, EXTERNAL } from './env';
 import { MP3_TINY, PDF_TINY, newLearner, newUser, seedExperience, seedQrQuest, seedQuiz } from './helpers';
+import { text } from './locales';
 
 test.describe('apprenant (public WebAR app)', () => {
   test('home page renders', async ({ page }) => {
@@ -369,5 +370,26 @@ test.describe('apprenant (public WebAR app)', () => {
     expect(results[6]).toEqual({ kind: 'file', src: 'https://cdn.example.org/clip.mp4?token=1' });
     expect(results[7]).toMatchObject({ kind: 'iframe', provider: 'Embed' });
     expect(results[8]).toBeNull();
+  });
+
+  test('the learner app follows the browser language, ?lang= and its language picker (FR / DE / EN)', async ({ browser }) => {
+    const author = await newUser('i18n');
+    const { experience } = await seedExperience(author, { published: true, title: 'Quest' });
+    const context = await browser.newContext({ ...devices['Pixel 7'], locale: 'de-DE', ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const scan = (lang: 'fr' | 'de' | 'en') => page.getByRole('button', { name: text('apprenant', lang, 'quest.scan'), exact: true });
+
+    await page.goto(`${APPRENANT_URL}/e/${experience.slug}`);
+    await expect(scan('de')).toBeVisible(); // German browser
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+
+    await page.goto(`${APPRENANT_URL}/e/${experience.slug}?lang=en`);
+    await expect(scan('en')).toBeVisible(); // link with ?lang= (not remembered)
+
+    await page.getByTestId('language-select').selectOption('fr');
+    await expect(scan('fr')).toBeVisible();
+    await page.goto(`${APPRENANT_URL}/e/${experience.slug}`);
+    await expect(scan('fr')).toBeVisible(); // the picker's choice is remembered, over the browser language
+    await context.close();
   });
 });

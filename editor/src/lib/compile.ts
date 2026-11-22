@@ -1,3 +1,5 @@
+import { i18n } from '../i18n';
+
 // The MindAR compiler bundles TensorFlow.js (~2 MB). It is only needed when publishing,
 // so it is imported on demand instead of statically.
 let compilerModule: Promise<typeof import('mind-ar/dist/mindar-image.prod.js')> | null = null;
@@ -14,7 +16,7 @@ export async function loadImage(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Impossible de lire cette image'));
+    img.onerror = () => reject(new Error(i18n.t('compile.readImage')));
     img.src = src;
   });
 }
@@ -23,7 +25,7 @@ export async function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Lecture du fichier impossible'));
+    reader.onerror = () => reject(new Error(i18n.t('compile.readFile')));
     reader.readAsDataURL(file);
   });
 }
@@ -58,7 +60,7 @@ export async function compileMergedMindTargets(
  */
 export async function fetchImage(url: string): Promise<HTMLImageElement> {
   const res = await fetch(url, { credentials: 'omit' });
-  if (!res.ok) throw new Error(`HTTP ${res.status} en téléchargeant ${url}`);
+  if (!res.ok) throw new Error(i18n.t('compile.download', { status: res.status, url }));
   const blob = await res.blob();
   const objectUrl = URL.createObjectURL(blob);
   try {

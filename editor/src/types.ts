@@ -11,6 +11,8 @@ export type UserRecord = RecordModel & {
   defaultBrandColor?: string;
   defaultBrandName?: string;
   defaultLogo?: string;
+  /** Interface language: fr | de | en, empty = browser language. */
+  language?: string;
 };
 
 /** Personal media library item (Médias). */

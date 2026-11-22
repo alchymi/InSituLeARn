@@ -1,13 +1,16 @@
 import { type PropsWithChildren } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { isSuperAdmin, useAuth } from '../stores/auth';
 import { Logo } from './index';
 import { pbFileUrl } from '../lib/pb';
+import { LanguageSelect } from './LanguageSelect';
 
 export function AppShell({ children }: PropsWithChildren) {
   const user = useAuth((s) => s.user);
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   function handleLogout() {
     logout();
@@ -25,19 +28,21 @@ export function AppShell({ children }: PropsWithChildren) {
         </Link>
 
         <nav className="space-y-0.5 flex-1">
-          <NavItem to="/" icon={GridIcon}>Mes quêtes</NavItem>
-          {isSuperAdmin(user) && <NavItem to="/admin" icon={ShieldIcon}>Administration</NavItem>}
-          <NavItem to="/medias" icon={ImageIcon}>Médias</NavItem>
-          <NavItem to="/settings" icon={GearIcon}>Paramètres</NavItem>
+          <NavItem to="/" icon={GridIcon}>{t('common.myQuests')}</NavItem>
+          {isSuperAdmin(user) && <NavItem to="/admin" icon={ShieldIcon}>{t('shell.admin')}</NavItem>}
+          <NavItem to="/medias" icon={ImageIcon}>{t('shell.medias')}</NavItem>
+          <NavItem to="/settings" icon={GearIcon}>{t('shell.settings')}</NavItem>
         </nav>
 
-        <div className="rounded-lg p-2.5 hover:bg-white/[0.04] flex items-center gap-2 cursor-pointer" onClick={handleLogout} title="Se déconnecter">
+        <LanguageSelect className="w-full mb-2" />
+
+        <div className="rounded-lg p-2.5 hover:bg-white/[0.04] flex items-center gap-2 cursor-pointer" onClick={handleLogout} title={t('common.logout')}>
           <div className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center text-[11px] font-semibold">
             {user?.avatar ? <img src={pbFileUrl(user, user.avatar, { thumb: '100x100' })} alt="" className="w-full h-full object-cover" /> : initials}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[12px] font-medium truncate">{user?.name || user?.email}</p>
-            <p className="text-[10px] text-zinc-500">{isSuperAdmin(user) ? 'Super admin · ' : ''}Cliquer pour déconnecter</p>
+            <p className="text-[10px] text-zinc-500">{isSuperAdmin(user) ? t('shell.superAdminPrefix') : ''}{t('shell.clickToLogout')}</p>
           </div>
         </div>
       </aside>
@@ -55,12 +60,13 @@ interface NavItemProps {
 }
 
 function NavItem({ to, icon: Icon, children, disabled }: NavItemProps) {
+  const { t } = useTranslation();
   if (disabled) {
     return (
       <span className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] text-zinc-600 cursor-not-allowed">
         <Icon className="w-4 h-4" />
         {children}
-        <span className="ml-auto text-[9px] uppercase tracking-wider text-zinc-700">soon</span>
+        <span className="ml-auto text-[9px] uppercase tracking-wider text-zinc-700">{t('shell.soon')}</span>
       </span>
     );
   }

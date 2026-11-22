@@ -1,8 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { pb } from '../lib/pb';
 import type { ExperienceRecord, LearnerProgressRecord, QuizAttemptRecord, QuizRecord, TargetRecord } from '../types';
 import { Badge, Button, Card, EmptyState, Spinner } from '../ui';
+import { dateLocale } from '../i18n';
 
 interface LearnerRow {
   id: string;
@@ -24,6 +26,7 @@ interface LearnerRow {
  */
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['results', id],
@@ -41,15 +44,15 @@ export default function ResultsPage() {
     enabled: !!id,
   });
 
-  if (isLoading) return <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> Chargement…</div>;
-  if (error || !data) return <div className="p-8 text-red-300 text-[13px]">Impossible de charger les résultats.</div>;
+  if (isLoading) return <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> {t('common.loading')}</div>;
+  if (error || !data) return <div className="p-8 text-red-300 text-[13px]">{t('results.loadError')}</div>;
 
   const { quest, targets, quizzes, attempts, progress } = data;
-  const spotName = (targetId: string) => targets.find((t) => t.id === targetId)?.name ?? '—';
-  const activeSpots = targets.filter((t) => t.isActive);
+  const spotName = (targetId: string) => targets.find((s) => s.id === targetId)?.name ?? '—';
+  const activeSpots = targets.filter((s) => s.isActive);
   const totalSpots = activeSpots.length;
   // Optional quizzes are a bonus: only required (active) quizzes on active spots gate completion.
-  const requiredQuizzes = quizzes.filter((q) => q.required && q.isActive && activeSpots.some((t) => t.id === q.target));
+  const requiredQuizzes = quizzes.filter((q) => q.required && q.isActive && activeSpots.some((s) => s.id === q.target));
 
   // ── Learners: progress records + attempts, keyed by learner id
   const learners = new Map<string, LearnerRow>();
@@ -66,7 +69,7 @@ export default function ResultsPage() {
     if (p.learnerCode) r.code = p.learnerCode;
     if (p.learnerName) r.name = p.learnerName;
     r.discoveredIds = new Set(p.discovered ?? []);
-    r.discovered = activeSpots.filter((t) => r.discoveredIds.has(t.id)).length;
+    r.discovered = activeSpots.filter((s) => r.discoveredIds.has(s.id)).length;
     if (p.updated > r.last) r.last = p.updated;
   }
   for (const a of attempts) {
@@ -99,21 +102,21 @@ export default function ResultsPage() {
   });
 
   function exportLearners() {
-    const head = ['Code', 'Nom', 'Parcours terminé', 'Spots découverts', 'Spots au total',
-      ...quizzes.map((q) => `Quiz ${spotName(q.target)}${q.required ? ' (obligatoire)' : ''} (%)`), 'Dernière activité'];
+    const head = [t('results.csv.code'), t('results.csv.name'), t('results.csv.completed'), t('results.csv.discovered'), t('results.csv.totalSpots'),
+      ...quizzes.map((q) => t(q.required ? 'results.csv.quizRequired' : 'results.csv.quiz', { spot: spotName(q.target) })), t('results.csv.lastActivity')];
     const lines = rows.map((r) => [
-      r.code, r.name, r.complete ? 'oui' : 'non', r.discovered, totalSpots,
+      r.code, r.name, r.complete ? t('common.yesLower') : t('common.noLower'), r.discovered, totalSpots,
       ...quizzes.map((q) => (r.best[q.id] ? r.best[q.id].percent : '')),
-      r.last ? new Date(r.last).toLocaleString('fr-FR') : '',
+      r.last ? new Date(r.last).toLocaleString(dateLocale()) : '',
     ]);
     downloadCsv(`resultats-${quest.slug}-apprenants.csv`, [head, ...lines]);
   }
 
   function exportAttempts() {
-    const head = ['Date', 'Code', 'Nom', 'Spot', 'Score', 'Sur', '%', 'Validé'];
+    const head = [t('results.csv.date'), t('results.csv.code'), t('results.csv.name'), t('results.csv.spot'), t('results.csv.score'), t('results.csv.outOf'), '%', t('results.csv.passed')];
     const lines = attempts.map((a) => [
-      new Date(a.created).toLocaleString('fr-FR'), a.learnerCode ?? '', a.learnerName ?? '', spotName(a.target),
-      a.score, a.maxScore, a.percent, a.passed ? 'oui' : 'non',
+      new Date(a.created).toLocaleString(dateLocale()), a.learnerCode ?? '', a.learnerName ?? '', spotName(a.target),
+      a.score, a.maxScore, a.percent, a.passed ? t('common.yesLower') : t('common.noLower'),
     ]);
     downloadCsv(`resultats-${quest.slug}-tentatives.csv`, [head, ...lines]);
   }
@@ -123,36 +126,36 @@ export default function ResultsPage() {
       <div className="border-b border-white/[0.06] px-8 h-14 flex items-center gap-4">
         <Link to={`/quests/${quest.id}`} className="text-[12px] text-zinc-500 hover:text-zinc-300">← {quest.title}</Link>
         <div className="h-4 w-px bg-white/10" />
-        <h1 className="text-[14px] font-semibold heading-tight">Résultats</h1>
+        <h1 className="text-[14px] font-semibold heading-tight">{t('results.title')}</h1>
         <div className="ml-auto flex gap-2">
-          <Button variant="secondary" size="sm" onClick={exportLearners} disabled={rows.length === 0}>CSV apprenants</Button>
-          <Button variant="secondary" size="sm" onClick={exportAttempts} disabled={attempts.length === 0}>CSV tentatives</Button>
+          <Button variant="secondary" size="sm" onClick={exportLearners} disabled={rows.length === 0}>{t('results.csvLearners')}</Button>
+          <Button variant="secondary" size="sm" onClick={exportAttempts} disabled={attempts.length === 0}>{t('results.csvAttempts')}</Button>
         </div>
       </div>
 
       <div className="p-8 max-w-6xl space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Stat label="Apprenants" value={rows.length} testId="stat-learners" />
-          <Stat label="Parcours complets" value={`${completed} / ${rows.length}`} />
-          <Stat label="Tentatives de quiz" value={attempts.length} testId="stat-attempts" />
-          <Stat label="Quiz" value={quizzes.length} />
+          <Stat label={t('results.learners')} value={rows.length} testId="stat-learners" />
+          <Stat label={t('results.completed')} value={`${completed} / ${rows.length}`} />
+          <Stat label={t('results.quizAttempts')} value={attempts.length} testId="stat-attempts" />
+          <Stat label={t('common.quiz')} value={quizzes.length} />
         </div>
 
         {rows.length === 0 && (
-          <EmptyState title="Pas encore de résultat" hint="Les apprenants apparaissent ici dès leur première découverte (identifiés par le code de leur carte, sans donnée personnelle)." />
+          <EmptyState title={t('results.emptyTitle')} hint={t('results.emptyHint')} />
         )}
 
         {quizStats.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-[16px] font-semibold heading-tight">Quiz</h2>
+            <h2 className="text-[16px] font-semibold heading-tight">{t('common.quiz')}</h2>
             {quizStats.map((s) => (
               <Card key={s.quiz.id} data-testid="quiz-stats">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <p className="text-[14px] font-semibold">{s.quiz.title || 'Quiz'} <span className="text-zinc-500 font-normal">· {spotName(s.quiz.target)}</span></p>
-                  {!s.quiz.isActive && <Badge>désactivé</Badge>}
-                  <Badge color={s.quiz.required ? 'amber' : 'zinc'}>{s.quiz.required ? 'obligatoire' : 'facultatif'}</Badge>
+                  <p className="text-[14px] font-semibold">{s.quiz.title || t('common.quiz')} <span className="text-zinc-500 font-normal">· {spotName(s.quiz.target)}</span></p>
+                  {!s.quiz.isActive && <Badge>{t('results.disabled')}</Badge>}
+                  <Badge color={s.quiz.required ? 'amber' : 'zinc'}>{s.quiz.required ? t('quiz.badgeRequired') : t('quiz.badgeOptional')}</Badge>
                   <p className="ml-auto text-[12px] text-zinc-400">
-                    {s.attempts} tentative{s.attempts > 1 ? 's' : ''} · {s.people} apprenant{s.people > 1 ? 's' : ''} · moyenne {s.avg} % · réussite {s.passRate} %
+                    {t('results.attemptsCount', { count: s.attempts })} · {t('results.learnersCount', { count: s.people })} · {t('results.average', { value: s.avg })} · {t('results.passRate', { value: s.passRate })}
                   </p>
                 </div>
                 <div className="mt-3 space-y-1.5">
@@ -162,7 +165,7 @@ export default function ResultsPage() {
                       <div className="w-40 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                         <div className={`h-full ${q.rate === null ? '' : q.rate >= 70 ? 'bg-emerald-500' : q.rate >= 40 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${q.rate ?? 0}%` }} />
                       </div>
-                      <span className="w-12 text-right font-mono text-zinc-400">{q.rate === null ? '—' : `${q.rate} %`}</span>
+                      <span className="w-12 text-right font-mono text-zinc-400">{q.rate === null ? '—' : t('results.percent', { value: q.rate })}</span>
                     </div>
                   ))}
                 </div>
@@ -173,20 +176,20 @@ export default function ResultsPage() {
 
         {rows.length > 0 && (
           <section>
-            <h2 className="text-[16px] font-semibold heading-tight mb-3">Apprenants</h2>
+            <h2 className="text-[16px] font-semibold heading-tight mb-3">{t('results.learners')}</h2>
             <div className="overflow-x-auto rounded-2xl border border-white/[0.08]">
               <table className="w-full text-[12px]" data-testid="learners-table">
                 <thead className="bg-white/[0.03] text-zinc-400 text-left">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Carte</th>
-                    <th className="px-3 py-2 font-medium">Spots</th>
+                    <th className="px-3 py-2 font-medium">{t('results.colCard')}</th>
+                    <th className="px-3 py-2 font-medium">{t('results.colSpots')}</th>
                     {quizzes.map((q) => (
                       <th key={q.id} className="px-3 py-2 font-medium">
-                        Quiz · {spotName(q.target)}{q.required && <span className="ml-1 text-amber-300" title="Obligatoire">*</span>}
+                        {t('common.quiz')} · {spotName(q.target)}{q.required && <span className="ml-1 text-amber-300" title={t('results.requiredTitle')}>*</span>}
                       </th>
                     ))}
-                    <th className="px-3 py-2 font-medium">Terminé</th>
-                    <th className="px-3 py-2 font-medium">Dernière activité</th>
+                    <th className="px-3 py-2 font-medium">{t('results.colCompleted')}</th>
+                    <th className="px-3 py-2 font-medium">{t('results.colLastActivity')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -198,14 +201,14 @@ export default function ResultsPage() {
                         const b = r.best[q.id];
                         return (
                           <td key={q.id} className="px-3 py-2">
-                            {b ? <span className={b.passed ? 'text-emerald-400' : 'text-amber-300'}>{b.percent} %{b.passed ? ' ✓' : ''}</span> : <span className="text-zinc-600">—</span>}
+                            {b ? <span className={b.passed ? 'text-emerald-400' : 'text-amber-300'}>{t('results.percent', { value: b.percent })}{b.passed ? ' ✓' : ''}</span> : <span className="text-zinc-600">—</span>}
                           </td>
                         );
                       })}
                       <td className="px-3 py-2" data-testid="learner-complete">
-                        {r.complete ? <span className="text-emerald-400">oui</span> : <span className="text-zinc-500">non</span>}
+                        {r.complete ? <span className="text-emerald-400">{t('common.yesLower')}</span> : <span className="text-zinc-500">{t('common.noLower')}</span>}
                       </td>
-                      <td className="px-3 py-2 text-zinc-500">{r.last ? new Date(r.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
+                      <td className="px-3 py-2 text-zinc-500">{r.last ? new Date(r.last).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

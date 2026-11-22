@@ -1,4 +1,6 @@
 import { pb } from './pb';
+import { currentLang, i18n } from '../i18n';
+import { UserError } from './errors';
 
 /**
  * Learner ID card — an anonymous identity generated on the device.
@@ -29,12 +31,46 @@ function randomChars(n: number) {
   return Array.from(bytes, (b) => ALPHABET[b % 32]).join('');
 }
 
-const ANIMALS = ['Lynx', 'Hibou', 'Renard', 'Castor', 'Faucon', 'Loup', 'Héron', 'Dauphin', 'Colibri', 'Bison', 'Panda', 'Koala', 'Tigre', 'Manchot', 'Chamois', 'Blaireau', 'Goéland', 'Cerf', 'Ours', 'Martin-pêcheur'];
-const TRAITS = ['agile', 'curieux', 'habile', 'brave', 'calme', 'sage', 'malin', 'tenace', 'lucide', 'intrépide', 'attentif', 'patient', 'rapide', 'discret', 'vaillant', 'inventif'];
+/**
+ * Pseudonym word lists per interface language: the name is generated in the language in use when
+ * the card is created, then stored on the card (never re-translated).
+ *  fr: "<Animal> <trait>": masculine nouns + masculine adjectives ("Hibou curieux").
+ *  en: "<Trait> <Animal>" ("Curious Owl").
+ *  de: "<Trait> <Animal>": adjective without article = strong declension, -er / -e / -es for a
+ *      masculine / feminine / neuter noun ("Neugieriger Fuchs", "Kluge Eule", "Flinkes Reh").
+ */
+const FR_ANIMALS = ['Lynx', 'Hibou', 'Renard', 'Castor', 'Faucon', 'Loup', 'Héron', 'Dauphin', 'Colibri', 'Bison', 'Panda', 'Koala', 'Tigre', 'Manchot', 'Chamois', 'Blaireau', 'Goéland', 'Cerf', 'Ours', 'Martin-pêcheur'];
+const FR_TRAITS = ['agile', 'curieux', 'habile', 'brave', 'calme', 'sage', 'malin', 'tenace', 'lucide', 'intrépide', 'attentif', 'patient', 'rapide', 'discret', 'vaillant', 'inventif'];
+const EN_ANIMALS = ['Lynx', 'Owl', 'Fox', 'Beaver', 'Falcon', 'Wolf', 'Heron', 'Dolphin', 'Hummingbird', 'Bison', 'Panda', 'Koala', 'Tiger', 'Penguin', 'Chamois', 'Badger', 'Seagull', 'Stag', 'Bear', 'Kingfisher'];
+const EN_TRAITS = ['Agile', 'Curious', 'Clever', 'Brave', 'Calm', 'Wise', 'Smart', 'Tenacious', 'Bright', 'Fearless', 'Attentive', 'Patient', 'Swift', 'Quiet', 'Valiant', 'Inventive'];
+const DE_ANIMALS: Array<[name: string, gender: 'm' | 'f' | 'n']> = [
+  ['Luchs', 'm'], ['Uhu', 'm'], ['Fuchs', 'm'], ['Biber', 'm'], ['Falke', 'm'], ['Wolf', 'm'], ['Reiher', 'm'], ['Delfin', 'm'],
+  ['Kolibri', 'm'], ['Bison', 'm'], ['Panda', 'm'], ['Koala', 'm'], ['Tiger', 'm'], ['Pinguin', 'm'], ['Dachs', 'm'], ['Hirsch', 'm'],
+  ['Bär', 'm'], ['Eisvogel', 'm'], ['Eule', 'f'], ['Gämse', 'f'], ['Möwe', 'f'], ['Reh', 'n'], ['Murmeltier', 'n'], ['Eichhörnchen', 'n'],
+];
+/** Adjective stems (lower case). */
+const DE_TRAITS = ['flink', 'neugierig', 'geschickt', 'mutig', 'ruhig', 'weise', 'schlau', 'zäh', 'klug', 'kühn', 'aufmerksam', 'geduldig', 'schnell', 'leise', 'tapfer', 'erfinderisch'];
+const DE_ENDINGS = { m: 'er', f: 'e', n: 'es' } as const;
 
-function randomName() {
-  const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
-  return `${pick(ANIMALS)} ${pick(TRAITS)}`;
+function pick<T>(list: readonly T[]): T {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+/** Random pseudonym in the current interface language. */
+function randomName(): string {
+  switch (currentLang()) {
+    case 'en':
+      return `${pick(EN_TRAITS)} ${pick(EN_ANIMALS)}`;
+    case 'de': {
+      const [animal, gender] = pick(DE_ANIMALS);
+      const stem = pick(DE_TRAITS);
+      const ending = DE_ENDINGS[gender];
+      const adjective = stem.endsWith('e') ? stem + ending.slice(1) : stem + ending; // weise → weiser / weise / weises
+      return `${adjective[0].toUpperCase()}${adjective.slice(1)} ${animal}`;
+    }
+    default:
+      return `${pick(FR_ANIMALS)} ${pick(FR_TRAITS)}`;
+  }
 }
 
 /** "k7q4 m2xd" → "K7Q4-M2XD"; returns null if it can't be a card code. */
@@ -105,7 +141,7 @@ async function createCard(): Promise<LearnerCard> {
     saveCard(card);
     return card;
   }
-  throw new Error('Impossible de créer la carte apprenant');
+  throw new UserError(i18n.t('card.errors.cannotCreate'));
 }
 
 let pending: Promise<LearnerCard> | null = null;

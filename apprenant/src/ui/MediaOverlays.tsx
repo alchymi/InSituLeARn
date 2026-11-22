@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { contentDocumentUrl, contentDownloadUrl, contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
 import { documentInfo, documentName, isHttpUrl, parseVideoUrl, type DocumentKind } from '../lib/media';
+import { i18n } from '../i18n';
 
 /** Three.js GLB viewer, loaded on demand. */
 export const GlbViewerLazy = lazy(() => import('../ar/GlbViewer'));
@@ -29,6 +31,7 @@ export function hasOverlay(content: ArContentRecord): boolean {
 
 /** Fullscreen overlay (iframe / video / 3D) or bottom player (audio) for a tapped content. */
 export function ContentOverlay({ content, onClose }: { content: ArContentRecord; onClose: () => void }) {
+  const { t } = useTranslation();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -41,7 +44,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
     // Tapped in AR: a bottom card with the document; opening / downloading is a real link (user gesture).
     return (
       <div className="theme-dark fixed left-3 right-3 z-50 rounded-2xl bg-black/85 backdrop-blur-md border border-white/10 p-3 animate-unlock"
-           style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || 'Document'}>
+           style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || t('media.document')}>
         <div className="flex justify-end mb-1"><CloseButton onClose={onClose} /></div>
         <DocumentItem content={content} />
       </div>
@@ -53,12 +56,12 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
     if (!src) return null;
     return (
       <div className="theme-dark fixed left-3 right-3 z-50 rounded-2xl bg-black/85 backdrop-blur-md border border-white/10 p-3 animate-unlock"
-           style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || 'Audio'}>
+           style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 16px)' }} role="dialog" aria-label={title || t('media.audio')}>
         <div className="flex items-center gap-3 mb-2">
           <span className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-300 shrink-0">
             <SpeakerIcon />
           </span>
-          <p className="flex-1 text-[13px] font-semibold text-white truncate">{title || 'Audio'}</p>
+          <p className="flex-1 text-[13px] font-semibold text-white truncate">{title || t('media.audio')}</p>
           <CloseButton onClose={onClose} />
         </div>
         {/* Opened from a tap → autoplay with sound is allowed, even on iOS */}
@@ -72,7 +75,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
 
   if (content.type === 'embed' && isHttpUrl(content.embedUrl)) {
     external = content.embedUrl;
-    body = <iframe src={content.embedUrl} title={title || 'Contenu'} className="flex-1 w-full bg-white"
+    body = <iframe src={content.embedUrl} title={title || t('media.content')} className="flex-1 w-full bg-white"
                    allow={IFRAME_ALLOW} referrerPolicy="no-referrer" sandbox={IFRAME_SANDBOX} />;
   } else if (content.type === 'video') {
     const src = contentMediaUrl(content);
@@ -87,7 +90,7 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
       external = src;
       body = (
         <div className="flex-1 flex items-center justify-center bg-black p-2">
-          <iframe src={parsed.src} title={title || 'Vidéo'} className="w-full aspect-video max-h-full rounded-lg"
+          <iframe src={parsed.src} title={title || t('media.video')} className="w-full aspect-video max-h-full rounded-lg"
                   allow={IFRAME_ALLOW} allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox={IFRAME_SANDBOX} />
         </div>
       );
@@ -102,19 +105,19 @@ export function ContentOverlay({ content, onClose }: { content: ArContentRecord;
   if (!body) return null;
 
   return (
-    <div className="theme-dark fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col" role="dialog" aria-label={title || 'Contenu'}>
+    <div className="theme-dark fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col" role="dialog" aria-label={title || t('media.content')}>
       <header className="flex items-center gap-3 px-4 h-14 border-b border-white/10 shrink-0" style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}>
         <CloseButton onClose={onClose} />
         <h2 className="text-[14px] font-semibold truncate flex-1 text-white">{title || defaultTitle(content.type)}</h2>
         {external && (
           <a href={external} target="_blank" rel="noopener noreferrer"
              className="text-[12px] text-zinc-400 hover:text-zinc-200 underline-offset-4 hover:underline">
-            Ouvrir ↗
+            {t('media.openExternal')}
           </a>
         )}
       </header>
       {content.type === 'model3d' && (
-        <p className="text-center text-[11px] text-zinc-500 pt-2">Glisse pour tourner · pince pour zoomer</p>
+        <p className="text-center text-[11px] text-zinc-500 pt-2">{t('media.glbHint')}</p>
       )}
       {body}
     </div>
@@ -138,6 +141,7 @@ const DOC_TINT: Record<DocumentKind, string> = {
  * and images, other files download) and "Télécharger" for uploaded files.
  */
 export function DocumentItem({ content }: { content: ArContentRecord }) {
+  const { t } = useTranslation();
   const url = contentDocumentUrl(content);
   if (!url) return null;
   const source = content.document || content.embedUrl || '';
@@ -161,10 +165,10 @@ export function DocumentItem({ content }: { content: ArContentRecord }) {
       </div>
       <a href={url} target="_blank" rel="noopener noreferrer"
          className="h-9 px-3.5 rounded-full bg-accent text-accent-fg text-[12px] font-semibold flex items-center shrink-0 active:scale-95">
-        Ouvrir
+        {t('common.open')}
       </a>
       {download && (
-        <a href={download} download={name} aria-label={`Télécharger ${name}`} title="Télécharger"
+        <a href={download} download={name} aria-label={t('media.downloadName', { name })} title={t('media.download')}
            className="w-9 h-9 rounded-full border border-white/15 bg-white/[0.06] text-white flex items-center justify-center shrink-0 active:scale-95">
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
@@ -176,12 +180,13 @@ export function DocumentItem({ content }: { content: ArContentRecord }) {
 }
 
 function defaultTitle(type: ArContentRecord['type']) {
-  return type === 'video' ? 'Vidéo' : type === 'model3d' ? 'Modèle 3D' : 'Contenu interactif';
+  return i18n.t(type === 'video' ? 'media.video' : type === 'model3d' ? 'media.model3d' : 'media.interactive');
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   return (
-    <button onClick={onClose} aria-label="Fermer"
+    <button onClick={onClose} aria-label={t('common.close')}
             className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white active:scale-95 shrink-0">
       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
     </button>

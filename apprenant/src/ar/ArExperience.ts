@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MindARThree } from 'mind-ar/dist/mindar-image-three.prod.js';
 import type { ArContentRecord, TargetRecord } from '../lib/pb';
 import { buildArContent } from './buildArContent';
+import { i18n } from '../i18n';
 
 export type TrackingState = 'idle' | 'searching' | 'found' | 'lost';
 
@@ -136,9 +137,9 @@ export class ArExperience {
 
     this.setupTapRaycasting();
 
-    this.opts.onTrackingState('searching', 'Initialisation…');
+    this.opts.onTrackingState('searching', i18n.t('scan.initializing'));
     await this.mindar.start();
-    this.opts.onTrackingState('searching', 'Cadre une image cible');
+    this.opts.onTrackingState('searching', i18n.t('scan.aimImage'));
 
     renderer.setAnimationLoop(() => {
       this.currentFrame++;
@@ -179,9 +180,9 @@ export class ArExperience {
       }
 
       if (anyTracked && !this.wasAnyTracked) {
-        this.opts.onTrackingState('found', 'Cible trouvée');
+        this.opts.onTrackingState('found', i18n.t('scan.targetFound'));
       } else if (!anyTracked && this.wasAnyTracked) {
-        this.opts.onTrackingState('lost', 'Cible perdue');
+        this.opts.onTrackingState('lost', i18n.t('scan.targetLost'));
       }
       this.wasAnyTracked = anyTracked;
 

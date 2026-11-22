@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pb, pbFileUrl } from '../lib/pb';
@@ -13,11 +14,13 @@ import { QrCode } from '../ui/QrCode';
 import { QuizEditor } from '../ui/QuizEditor';
 import { MediaPicker } from '../ui/MediaPicker';
 import type { MediaKind } from '../lib/mediaLibrary';
+import { i18n } from '../i18n';
 
 export default function TargetPage() {
   const { id: questId, targetId } = useParams<{ id: string; targetId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [view, setView] = useState<'list' | 'visual'>('list');
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -55,7 +58,7 @@ export default function TargetPage() {
   if (tLoading || !target) {
     return (
       <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]">
-        <Spinner className="w-4 h-4" /> Chargement…
+        <Spinner className="w-4 h-4" /> {t('common.loading')}
       </div>
     );
   }
@@ -72,13 +75,13 @@ export default function TargetPage() {
       <div className="border-b border-white/[0.06] px-8 h-14 flex items-center gap-4">
         <Link to={`/quests/${questId}`} className="text-[12px] text-zinc-500 hover:text-zinc-300 flex items-center gap-1.5">
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
-          Retour à la quête
+          {t('common.backToQuest')}
         </Link>
         <div className="h-4 w-px bg-white/10" />
         <h1 className="text-[14px] font-semibold heading-tight truncate">{target.name}</h1>
-        <Badge color={isQr ? 'blue' : 'zinc'}>{isQr ? 'spot QR' : 'spot AR'}</Badge>
+        <Badge color={isQr ? 'blue' : 'zinc'}>{isQr ? t('target.badgeQr') : t('target.badgeAr')}</Badge>
         <Badge color={target.isActive ? 'emerald' : 'zinc'}>
-          {target.isActive ? 'active' : 'inactive'}
+          {target.isActive ? t('spotState.active') : t('spotState.inactive')}
         </Badge>
       </div>
 
@@ -88,7 +91,7 @@ export default function TargetPage() {
             <div className="rounded-2xl border border-white/[0.08] bg-[#0E0E11] p-4">
               <QrCode value={spotUrl(getConfig('PUBLIC_APP_URL', ''), target.id)} label={target.name} size={220} />
               <p className="mt-3 text-[11px] text-zinc-500 leading-relaxed text-center">
-                Imprime ce QR code et place-le sur le terrain. Il reste valable si tu renommes le spot ou la quête.
+                {t('target.qrHint')}
               </p>
             </div>
           ) : (
@@ -96,21 +99,21 @@ export default function TargetPage() {
               <div className="aspect-square rounded-2xl overflow-hidden border border-white/[0.08] bg-zinc-900">
                 {sourceUrl && <img src={sourceUrl} alt={target.name} className="w-full h-full object-cover" />}
               </div>
-              <p className="mt-2 text-[11px] text-zinc-500">Image AR · compilée avec les autres à la publication.</p>
+              <p className="mt-2 text-[11px] text-zinc-500">{t('target.imageHint')}</p>
             </div>
           )}
 
           <Card>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label>Nom</Label>
+                <Label>{t('target.name')}</Label>
                 <Input
                   defaultValue={target.name}
                   onBlur={(e) => { if (e.target.value !== target.name) updateTarget.mutate({ name: e.target.value }); }}
                 />
               </div>
               <div>
-                <Label>Ordre dans la quête</Label>
+                <Label>{t('target.order')}</Label>
                 <Input
                   type="number"
                   defaultValue={target.order ?? 0}
@@ -118,31 +121,31 @@ export default function TargetPage() {
                 />
               </div>
               {!isQr && <div>
-                <Label>Largeur physique (cm)</Label>
+                <Label>{t('target.physicalWidth')}</Label>
                 <Input
                   type="number"
                   step="0.5"
                   defaultValue={target.physicalWidthCm ?? ''}
-                  placeholder="ex: 21"
+                  placeholder={t('target.physicalWidthPlaceholder')}
                   onBlur={(e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) updateTarget.mutate({ physicalWidthCm: v }); }}
                 />
               </div>}
               <div>
-                <Label>État</Label>
+                <Label>{t('target.state')}</Label>
                 <Select
                   defaultValue={target.isActive ? 'true' : 'false'}
                   onChange={(e) => updateTarget.mutate({ isActive: e.target.value === 'true' })}
                 >
-                  <option value="true">Active</option>
-                  <option value="false">Inactive</option>
+                  <option value="true">{t('target.stateActive')}</option>
+                  <option value="false">{t('target.stateInactive')}</option>
                 </Select>
               </div>
               <div className="sm:col-span-2">
-                <Label>Description</Label>
+                <Label>{t('common.description')}</Label>
                 <Textarea
                   defaultValue={target.description || ''}
                   rows={2}
-                  placeholder="Note interne (non visible côté apprenant)"
+                  placeholder={t('target.descriptionPlaceholder')}
                   onBlur={(e) => { if (e.target.value !== (target.description || '')) updateTarget.mutate({ description: e.target.value }); }}
                 />
               </div>
@@ -153,7 +156,7 @@ export default function TargetPage() {
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[18px] font-semibold heading-tight">{isQr ? 'Contenus du spot' : 'Contenus AR'}</h2>
+              <h2 className="text-[18px] font-semibold heading-tight">{isQr ? t('target.contentsQr') : t('target.contentsAr')}</h2>
               <span className="text-[12px] text-zinc-500">{sceneContents?.length ?? 0}</span>
             </div>
             {!isQr && <ViewToggle view={view} setView={setView} />}
@@ -165,14 +168,14 @@ export default function TargetPage() {
 
               {cLoading && (
                 <div className="mt-4 flex items-center gap-2 text-zinc-500 text-[13px]">
-                  <Spinner className="w-4 h-4" /> Chargement…
+                  <Spinner className="w-4 h-4" /> {t('common.loading')}
                 </div>
               )}
               {sceneContents && sceneContents.length === 0 && (
                 <div className="mt-4">
                   <EmptyState
-                    title="Pas encore de contenu"
-                    hint="Ajoute un panneau de texte ou une carte info pour commencer."
+                    title={t('target.emptyTitle')}
+                    hint={t('target.emptyHint')}
                   />
                 </div>
               )}
@@ -199,8 +202,8 @@ export default function TargetPage() {
           {currentView === 'visual' && sceneContents && sceneContents.length === 0 && (
             <div className="mt-4">
               <EmptyState
-                title="Pas encore de contenu à positionner"
-                hint="Bascule en vue Liste pour en ajouter un."
+                title={t('target.emptyVisualTitle')}
+                hint={t('target.emptyVisualHint')}
               />
             </div>
           )}
@@ -216,12 +219,11 @@ export default function TargetPage() {
 
         <section data-testid="fiche-section">
           <div className="flex items-center gap-3 mb-1">
-            <h2 className="text-[18px] font-semibold heading-tight">Fiche à collecter</h2>
+            <h2 className="text-[18px] font-semibold heading-tight">{t('target.ficheTitle')}</h2>
             <span className="text-[12px] text-zinc-500">{ficheContents?.length ?? 0}</span>
           </div>
           <p className="text-[12px] text-zinc-500 mb-3 max-w-2xl">
-            Optionnelle. L'apprenant la récupère dans sa collection en découvrant le spot et peut la rouvrir à tout moment :
-            documents (PDF, Word, Excel, PowerPoint, ZIP…), liens, images, vidéos, sons, cartes info.
+            {t('target.ficheHint')}
           </p>
           <AddContentForm questId={questId!} targetId={targetId!} placement="fiche" />
           {ficheContents && ficheContents.length > 0 && (
@@ -237,8 +239,8 @@ export default function TargetPage() {
 
         <section>
           <div className="flex items-center gap-3 mb-3">
-            <h2 className="text-[18px] font-semibold heading-tight">Quiz</h2>
-            <span className="text-[12px] text-zinc-500">proposé à l'apprenant après le spot</span>
+            <h2 className="text-[18px] font-semibold heading-tight">{t('target.quizTitle')}</h2>
+            <span className="text-[12px] text-zinc-500">{t('target.quizHint')}</span>
           </div>
           <QuizEditor questId={questId!} targetId={targetId!} />
         </section>
@@ -246,17 +248,17 @@ export default function TargetPage() {
         <Card className="border-red-500/20 bg-red-500/[0.03]">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-[13px] font-semibold text-zinc-200">Supprimer ce spot</p>
-              <p className="text-[12px] text-zinc-500 mt-0.5">Les contenus liés seront aussi supprimés.</p>
+              <p className="text-[13px] font-semibold text-zinc-200">{t('target.deleteTitle')}</p>
+              <p className="text-[12px] text-zinc-500 mt-0.5">{t('target.deleteHint')}</p>
             </div>
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm(`Supprimer le spot "${target.name}" ? Cette action est irréversible.`)) deleteTarget.mutate();
+                if (confirm(t('target.deleteConfirm', { name: target.name }))) deleteTarget.mutate();
               }}
               loading={deleteTarget.isPending}
             >
-              Supprimer
+              {t('common.delete')}
             </Button>
           </div>
         </Card>
@@ -266,19 +268,20 @@ export default function TargetPage() {
 }
 
 function ViewToggle({ view, setView }: { view: 'list' | 'visual'; setView: (v: 'list' | 'visual') => void }) {
+  const { t } = useTranslation();
   return (
     <div className="bg-white/[0.04] border border-white/[0.08] rounded-lg p-0.5 flex gap-0.5">
       <button
         onClick={() => setView('list')}
         className={`h-7 px-3 rounded-md text-[12px] font-medium transition-colors ${view === 'list' ? 'bg-white/[0.10] text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
       >
-        Liste
+        {t('target.viewList')}
       </button>
       <button
         onClick={() => setView('visual')}
         className={`h-7 px-3 rounded-md text-[12px] font-medium transition-colors ${view === 'visual' ? 'bg-white/[0.10] text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
       >
-        Visuel
+        {t('target.viewVisual')}
       </button>
     </div>
   );
@@ -288,26 +291,19 @@ function ViewToggle({ view, setView }: { view: 'list' | 'visual'; setView: (v: '
 
 const TYPE_ORDER: ArContentType[] = ['text', 'info', 'image', 'video', 'audio', 'document', 'model3d', 'embed'];
 
-const TYPE_LABELS: Record<ArContentType, string> = {
-  text: 'Texte simple',
-  info: 'Carte info riche',
-  image: 'Image',
-  video: 'Vidéo (lien ou fichier)',
-  audio: 'Son (fichier ou lien)',
-  model3d: 'Modèle 3D (GLB)',
-  embed: 'Iframe (page web)',
-  document: 'Document (fichier ou lien)',
-};
+/** Type names (select options, edit badge): locales `target.types.<type>`, translated at render. */
+const typeLabel = (type: ArContentType): string => i18n.t(`target.types.${type}` as never, { defaultValue: type }) as string;
 
-const TYPE_BADGE: Record<ArContentType, { label: string; color: 'blue' | 'emerald' | 'amber' | 'red' | 'zinc' }> = {
-  text: { label: 'texte', color: 'blue' },
-  info: { label: 'info', color: 'blue' },
-  image: { label: 'image', color: 'emerald' },
-  video: { label: 'vidéo', color: 'red' },
-  audio: { label: 'son', color: 'amber' },
-  model3d: { label: '3D', color: 'amber' },
-  embed: { label: 'iframe', color: 'zinc' },
-  document: { label: 'document', color: 'emerald' },
+/** Short badge labels: locales `target.badges.<type>`. */
+const TYPE_BADGE_COLOR: Record<ArContentType, 'blue' | 'emerald' | 'amber' | 'red' | 'zinc'> = {
+  text: 'blue',
+  info: 'blue',
+  image: 'emerald',
+  video: 'red',
+  audio: 'amber',
+  model3d: 'amber',
+  embed: 'zinc',
+  document: 'emerald',
 };
 
 const FILE_ACCEPT: Partial<Record<ArContentType, string>> = {
@@ -373,20 +369,20 @@ function validateDraft(d: ContentDraft, existing?: ArContentRecord): string | nu
   const hasExistingFile = !!existing && !!existing[FILE_FIELD[d.type] ?? 'media'] && !d.removeFile;
   switch (d.type) {
     case 'text':
-      return d.body.trim() ? null : 'Le texte est vide.';
+      return d.body.trim() ? null : i18n.t('content.errors.emptyText');
     case 'embed':
-      return isHttpUrl(d.embedUrl) ? null : 'Indique une URL http(s) valide.';
+      return isHttpUrl(d.embedUrl) ? null : i18n.t('content.errors.invalidUrl');
     case 'image':
     case 'model3d':
-      return d.file || hasExistingFile ? null : 'Choisis un fichier.';
+      return d.file || hasExistingFile ? null : i18n.t('content.errors.noFile');
     case 'video':
     case 'audio':
     case 'document':
       if (d.source === 'link') {
-        if (!isHttpUrl(d.embedUrl)) return 'Indique un lien http(s) valide.';
+        if (!isHttpUrl(d.embedUrl)) return i18n.t('content.errors.invalidLink');
         return null;
       }
-      return d.file || hasExistingFile ? null : 'Choisis un fichier.';
+      return d.file || hasExistingFile ? null : i18n.t('content.errors.noFile');
     default:
       return null;
   }
@@ -419,12 +415,16 @@ function draftToForm(d: ContentDraft, existing?: ArContentRecord): FormData {
 
 function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () => void }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const deleteContent = useMutation({
     mutationFn: async () => pb.collection('ar_contents').delete(content.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contents', content.target] }),
   });
 
-  const badge = TYPE_BADGE[content.type] ?? { label: content.type, color: 'zinc' as const };
+  const badge = {
+    label: t(`target.badges.${content.type}` as never, { defaultValue: content.type }) as string,
+    color: TYPE_BADGE_COLOR[content.type] ?? ('zinc' as const),
+  };
 
   // Strip HTML for info cards; show the link / file name for media contents
   const preview =
@@ -441,7 +441,7 @@ function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () 
       <div className="flex items-center gap-4">
         <Badge color={badge.color}>{badge.label}</Badge>
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-medium truncate">{content.title || <span className="text-zinc-500">Sans titre</span>}</p>
+          <p className="text-[13px] font-medium truncate">{content.title || <span className="text-zinc-500">{t('content.untitled')}</span>}</p>
           {preview && <p className="text-[12px] text-zinc-500 line-clamp-1">{preview}</p>}
         </div>
         {content.placement !== 'fiche' && (
@@ -449,7 +449,7 @@ function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () 
             [{content.positionX.toFixed(2)}, {content.positionY.toFixed(2)}, {content.positionZ.toFixed(2)}]
           </span>
         )}
-        <Button variant="ghost" size="sm" onClick={onEdit} aria-label="Modifier">
+        <Button variant="ghost" size="sm" onClick={onEdit} aria-label={t('common.edit')}>
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -458,8 +458,8 @@ function ContentRow({ content, onEdit }: { content: ArContentRecord; onEdit: () 
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => { if (confirm('Supprimer ce contenu ?')) deleteContent.mutate(); }}
-          aria-label="Supprimer"
+          onClick={() => { if (confirm(t('content.deleteConfirm'))) deleteContent.mutate(); }}
+          aria-label={t('common.delete')}
         >
           ✕
         </Button>
@@ -481,6 +481,7 @@ function ContentFields({
   /** Unique per form: the spot page holds several content forms. */
   idPrefix: string;
 }) {
+  const { t } = useTranslation();
   const { type } = draft;
   const [picking, setPicking] = useState(false);
   const fileField = FILE_FIELD[type];
@@ -492,27 +493,27 @@ function ContentFields({
     <>
       {type === 'text' && (
         <div>
-          <Label htmlFor={`${idPrefix}-body`}>Corps du texte (texte brut)</Label>
+          <Label htmlFor={`${idPrefix}-body`}>{t('content.textBody')}</Label>
           <Textarea
             id={`${idPrefix}-body`}
             value={draft.body}
             onChange={(e) => setDraft({ body: e.target.value })}
             rows={4}
-            placeholder="Avant intervention, vérifier l'absence de tension avec un VAT calibré."
+            placeholder={t('content.textBodyPlaceholder')}
           />
         </div>
       )}
 
       {type === 'info' && (
         <div>
-          <Label>Contenu de la carte info</Label>
+          <Label>{t('content.infoBody')}</Label>
           <QuillEditor value={draft.body} onChange={(body) => setDraft({ body })}
-                       placeholder="Mets ici titres, listes, gras… le rendu AR sera stylisé." />
+                       placeholder={t('content.infoBodyPlaceholder')} />
         </div>
       )}
 
       {LINK_OR_FILE.has(type) && (
-        <div className="flex gap-1 bg-white/[0.04] border border-white/[0.08] rounded-lg p-0.5 w-fit" role="radiogroup" aria-label="Source">
+        <div className="flex gap-1 bg-white/[0.04] border border-white/[0.08] rounded-lg p-0.5 w-fit" role="radiogroup" aria-label={t('content.source')}>
           {(['link', 'file'] as const).map((src) => (
             <button
               key={src}
@@ -524,7 +525,7 @@ function ContentFields({
                 draft.source === src ? 'bg-white/[0.10] text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {src === 'link' ? 'Lien' : 'Fichier'}
+              {src === 'link' ? t('content.sourceLink') : t('content.sourceFile')}
             </button>
           ))}
         </div>
@@ -533,7 +534,7 @@ function ContentFields({
       {showLink && (
         <div>
           <Label htmlFor={`${idPrefix}-url`}>
-            {type === 'embed' ? 'URL de la page à afficher' : type === 'video' ? 'Lien de la vidéo' : type === 'document' ? 'Lien du document' : 'Lien du fichier audio'}
+            {type === 'embed' ? t('content.urlEmbed') : type === 'video' ? t('content.urlVideo') : type === 'document' ? t('content.urlDocument') : t('content.urlAudio')}
           </Label>
           <Input
             id={`${idPrefix}-url`}
@@ -554,9 +555,9 @@ function ContentFields({
       {showFile && (
         <div>
           <Label htmlFor={`${idPrefix}-file`}>
-            {type === 'image' ? 'Image' : type === 'video' ? 'Fichier vidéo (MP4 / WebM, 50 Mo max)' : type === 'audio' ? 'Fichier audio (MP3, M4A, OGG, WAV)'
-              : type === 'document' ? 'Fichier (PDF, Word, Excel, PowerPoint, ZIP… 50 Mo max)' : 'Fichier GLB'}
-            {currentFileName && <> · actuel : <code className="font-mono text-[11px]">{currentFileName}</code></>}
+            {type === 'image' ? t('content.fileImage') : type === 'video' ? t('content.fileVideo') : type === 'audio' ? t('content.fileAudio')
+              : type === 'document' ? t('content.fileDocument') : t('content.fileGlb')}
+            {currentFileName && <> · {t('content.currentFile')} <code className="font-mono text-[11px]">{currentFileName}</code></>}
           </Label>
           <div className="flex items-center gap-2">
             <input
@@ -567,52 +568,53 @@ function ContentFields({
               className="block flex-1 min-w-0 text-[12px] text-zinc-400 file:mr-3 file:h-9 file:px-3 file:rounded-md file:border file:border-white/10 file:bg-white/[0.04] file:text-zinc-200 file:text-[12px] file:font-medium file:cursor-pointer hover:file:bg-white/[0.08]"
             />
             {PICKER_KINDS[type] && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => setPicking(true)}>Choisir dans la médiathèque</Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setPicking(true)}>{t('content.pickFromLibrary')}</Button>
             )}
           </div>
           {picking && PICKER_KINDS[type] && (
             <MediaPicker accept={PICKER_KINDS[type]!} onClose={() => setPicking(false)}
                          onPick={(file) => setDraft({ file, removeFile: false })} />
           )}
-          {draft.file && <p className="mt-1 text-[11px] text-zinc-500">{draft.file.name} · {(draft.file.size / 1024).toFixed(0)} Ko</p>}
+          {draft.file && <p className="mt-1 text-[11px] text-zinc-500">{draft.file.name} · {t('content.sizeKb', { size: (draft.file.size / 1024).toFixed(0) })}</p>}
           {!draft.file && currentFileName && (
             <label className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer">
               <input type="checkbox" checked={draft.removeFile} onChange={(e) => setDraft({ removeFile: e.target.checked })} className="accent-red-500" />
-              Supprimer le fichier actuel
+              {t('content.removeFile')}
             </label>
           )}
         </div>
       )}
 
-      {type === 'video' && <p className="text-[11px] text-zinc-500">En AR, un fichier vidéo se joue directement sur la cible (tap = lecture/pause) ; un lien YouTube/Vimeo s'ouvre dans un lecteur plein écran.</p>}
-      {type === 'audio' && <p className="text-[11px] text-zinc-500">En AR, l'apprenant touche l'icône haut-parleur pour lancer le son.</p>}
-      {type === 'model3d' && <p className="text-[11px] text-zinc-500">Le modèle s'affiche sur la cible ; un tap l'ouvre dans une visionneuse 3D (rotation, zoom).</p>}
-      {type === 'document' && <p className="text-[11px] text-zinc-500">L'apprenant ouvre le document dans son navigateur ou le télécharge. En AR, il apparaît comme une icône à toucher.</p>}
-      {type === 'embed' && <p className="text-[11px] text-zinc-500">Affichée en plein écran quand l'apprenant touche le marqueur. Certains sites interdisent l'intégration (X-Frame-Options) : teste le lien.</p>}
+      {type === 'video' && <p className="text-[11px] text-zinc-500">{t('content.hints.video')}</p>}
+      {type === 'audio' && <p className="text-[11px] text-zinc-500">{t('content.hints.audio')}</p>}
+      {type === 'model3d' && <p className="text-[11px] text-zinc-500">{t('content.hints.model3d')}</p>}
+      {type === 'document' && <p className="text-[11px] text-zinc-500">{t('content.hints.document')}</p>}
+      {type === 'embed' && <p className="text-[11px] text-zinc-500">{t('content.hints.embed')}</p>}
     </>
   );
 }
 
 function LinkHint({ type, url }: { type: ArContentType; url: string }) {
+  const { t } = useTranslation();
   if (!url) return null;
-  if (!isHttpUrl(url)) return <p className="mt-1.5 text-[11px] text-red-400">URL invalide (http ou https uniquement).</p>;
+  if (!isHttpUrl(url)) return <p className="mt-1.5 text-[11px] text-red-400">{t('content.link.invalid')}</p>;
   if (type === 'audio') {
     return AUDIO_FILE_RE.test(new URL(url).pathname)
-      ? <p className="mt-1.5 text-[11px] text-emerald-400">Fichier audio direct détecté.</p>
-      : <p className="mt-1.5 text-[11px] text-amber-400">Ce lien ne ressemble pas à un fichier audio (.mp3, .m4a, .ogg…). Il doit pointer directement sur le fichier.</p>;
+      ? <p className="mt-1.5 text-[11px] text-emerald-400">{t('content.link.audioFile')}</p>
+      : <p className="mt-1.5 text-[11px] text-amber-400">{t('content.link.notAudio')}</p>;
   }
   if (type !== 'video') return null;
   const parsed = parseVideoUrl(url);
   if (!parsed) return null;
-  if (parsed.kind === 'file') return <p className="mt-1.5 text-[11px] text-emerald-400">Fichier vidéo direct — lu sur la cible en AR.</p>;
+  if (parsed.kind === 'file') return <p className="mt-1.5 text-[11px] text-emerald-400">{t('content.link.videoFile')}</p>;
   return (
     <div className="mt-2 space-y-1.5">
       <p className="text-[11px] text-emerald-400" data-testid="video-provider">
-        {parsed.provider === 'Embed' ? 'Lien intégré tel quel (lecteur externe).' : `${parsed.provider} détecté — lecteur intégré.`}
+        {parsed.provider === 'Embed' ? t('content.link.embedAsIs') : t('content.link.providerDetected', { provider: parsed.provider })}
       </p>
       <iframe
         src={parsed.src}
-        title="Aperçu vidéo"
+        title={t('content.link.videoPreview')}
         className="w-full max-w-sm aspect-video rounded-lg border border-white/10 bg-black"
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
         allowFullScreen
@@ -624,6 +626,7 @@ function LinkHint({ type, url }: { type: ArContentType; url: string }) {
 
 function EditContentForm({ content, onClose }: { content: ArContentRecord; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const uid = useId();
   const [draft, setDraftState] = useState<ContentDraft>(() => draftFromContent(content));
   const setDraft = (patch: Partial<ContentDraft>) => setDraftState((d) => ({ ...d, ...patch }));
@@ -648,7 +651,7 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
       queryClient.invalidateQueries({ queryKey: ['contents', content.target] });
       onClose();
     } catch (err) {
-      setError((err as Error)?.message || 'Échec de la sauvegarde');
+      setError((err as Error)?.message || t('content.errors.saveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -658,31 +661,31 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
     <Card className="border-blue-500/30 bg-blue-500/[0.03]">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-3">
-          <Badge color="blue">Édition · {TYPE_LABELS[content.type] ?? content.type}</Badge>
+          <Badge color="blue">{t('content.editing', { type: typeLabel(content.type) })}</Badge>
           <span className="text-[11px] text-zinc-500 font-mono">{content.id.slice(0, 12)}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-[1fr_150px_100px_100px] gap-3">
           <div>
-            <Label htmlFor={`${uid}-title`}>Titre</Label>
-            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Sans titre" />
+            <Label htmlFor={`${uid}-title`}>{t('common.title')}</Label>
+            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder={t('content.untitled')} />
           </div>
           <div>
-            <Label htmlFor={`${uid}-placement`}>Emplacement</Label>
+            <Label htmlFor={`${uid}-placement`}>{t('content.placement')}</Label>
             <Select id={`${uid}-placement`} value={placement} onChange={(e) => setPlacement(e.target.value as 'scene' | 'fiche')}>
-              <option value="scene">Sur le spot</option>
-              <option value="fiche">Dans la fiche</option>
+              <option value="scene">{t('content.placementScene')}</option>
+              <option value="fiche">{t('content.placementFiche')}</option>
             </Select>
           </div>
           <div>
-            <Label>Ordre</Label>
+            <Label>{t('content.order')}</Label>
             <Input type="number" value={order} onChange={(e) => setOrder(parseInt(e.target.value, 10) || 0)} />
           </div>
           <div>
-            <Label>Visible</Label>
+            <Label>{t('content.visible')}</Label>
             <Select value={isVisible ? 'true' : 'false'} onChange={(e) => setIsVisible(e.target.value === 'true')}>
-              <option value="true">Oui</option>
-              <option value="false">Non</option>
+              <option value="true">{t('common.yes')}</option>
+              <option value="false">{t('common.no')}</option>
             </Select>
           </div>
         </div>
@@ -694,8 +697,8 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
         )}
 
         <div className="flex items-center gap-2 justify-end pt-1">
-          <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={submitting}>Enregistrer</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" loading={submitting}>{t('common.save')}</Button>
         </div>
       </form>
     </Card>
@@ -704,6 +707,7 @@ function EditContentForm({ content, onClose }: { content: ArContentRecord; onClo
 
 function AddContentForm({ questId, targetId, placement }: { questId: string; targetId: string; placement: 'scene' | 'fiche' }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const uid = useId();
   const inFiche = placement === 'fiche';
   const [open, setOpen] = useState(false);
@@ -741,7 +745,7 @@ function AddContentForm({ questId, targetId, placement }: { questId: string; tar
       reset();
       setOpen(false);
     } catch (err) {
-      setError((err as Error)?.message || 'Échec de l\'ajout');
+      setError((err as Error)?.message || t('content.errors.addFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -754,7 +758,7 @@ function AddContentForm({ questId, targetId, placement }: { questId: string; tar
         className="w-full rounded-2xl border border-dashed border-white/15 px-4 py-5 hover:bg-white/[0.03] hover:border-white/25 transition-colors flex items-center justify-center gap-2.5 text-[13px] text-zinc-300"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-        {inFiche ? 'Ajouter à la fiche' : 'Ajouter un contenu'}
+        {inFiche ? t('content.addToFiche') : t('content.addContent')}
       </button>
     );
   }
@@ -764,7 +768,7 @@ function AddContentForm({ questId, targetId, placement }: { questId: string; tar
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4">
           <div>
-            <Label htmlFor={`${uid}-type`}>Type</Label>
+            <Label htmlFor={`${uid}-type`}>{t('content.type')}</Label>
             <Select
               id={`${uid}-type`}
               value={draft.type}
@@ -773,12 +777,12 @@ function AddContentForm({ questId, targetId, placement }: { questId: string; tar
                 setDraft({ type, source: defaultSource(type), file: null });
               }}
             >
-              {TYPE_ORDER.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
+              {TYPE_ORDER.map((ty) => <option key={ty} value={ty}>{typeLabel(ty)}</option>)}
             </Select>
           </div>
           <div>
-            <Label htmlFor={`${uid}-title`}>Titre (optionnel)</Label>
-            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder="Procédure consignation" />
+            <Label htmlFor={`${uid}-title`}>{t('content.titleOptional')}</Label>
+            <Input id={`${uid}-title`} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} placeholder={t('content.titlePlaceholder')} />
           </div>
         </div>
 
@@ -790,13 +794,13 @@ function AddContentForm({ questId, targetId, placement }: { questId: string; tar
 
         {!inFiche && (
           <p className="text-[11px] text-zinc-500">
-            Position 3D par défaut : (0, 0, 0), échelle 1. Ajustable ensuite dans la vue « Visuel ».
+            {t('content.defaultTransform')}
           </p>
         )}
 
         <div className="flex items-center gap-2 justify-end">
-          <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>Annuler</Button>
-          <Button type="submit" loading={submitting}>Ajouter</Button>
+          <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>{t('common.cancel')}</Button>
+          <Button type="submit" loading={submitting}>{t('common.add')}</Button>
         </div>
       </form>
     </Card>

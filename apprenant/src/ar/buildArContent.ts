@@ -5,6 +5,7 @@ import { sanitizeRichHtml } from '../lib/sanitize';
 import { contentDocumentUrl, contentMediaUrl, pbFileUrl, type ArContentRecord } from '../lib/pb';
 import { documentName, isHttpUrl, parseVideoUrl } from '../lib/media';
 import { buildMarker, buildVideoPlane } from './markers';
+import { i18n } from '../i18n';
 
 const gltfLoader = new GLTFLoader();
 
@@ -154,7 +155,13 @@ async function buildInfoCard(content: ArContentRecord): Promise<THREE.Object3D> 
   }
   const richBody = document.createElement('div');
   richBody.className = 'ar-info-card-body';
-  richBody.innerHTML = sanitized || '<p class="ar-info-card-placeholder">(carte vide)</p>';
+  if (sanitized) richBody.innerHTML = sanitized;
+  else {
+    const placeholder = document.createElement('p');
+    placeholder.className = 'ar-info-card-placeholder';
+    placeholder.textContent = i18n.t('ar.emptyCard');
+    richBody.appendChild(placeholder);
+  }
   inner.appendChild(richBody);
   host.appendChild(inner);
   document.body.appendChild(host);

@@ -1,0 +1,588 @@
+{
+  "language": {
+    "label": "Sprache"
+  },
+  "docKind": {
+    "pdf": "PDF",
+    "text": "Dokument",
+    "sheet": "Tabelle",
+    "slides": "Präsentation",
+    "image": "Bild",
+    "video": "Video",
+    "audio": "Audio",
+    "archive": "Archiv",
+    "link": "Link",
+    "file": "Datei"
+  },
+  "themes": {
+    "nuit": {
+      "name": "Nacht",
+      "description": "Dunkel und schlicht — das ursprüngliche Design."
+    },
+    "clair": {
+      "name": "Hell institutionell",
+      "description": "Heller Hintergrund, bei Tageslicht gut lesbar."
+    },
+    "atelier": {
+      "name": "Werkstatt",
+      "description": "Graphit und Sicherheitsgelb — Industrie, Wartung."
+    },
+    "foret": {
+      "name": "Wald",
+      "description": "Tiefe Grüntöne — Natur, Umwelt, Kulturerbe."
+    },
+    "ocean": {
+      "name": "Ozean",
+      "description": "Tiefes Blaugrün — Wissenschaft, Museen."
+    },
+    "ludique": {
+      "name": "Verspielt",
+      "description": "Violett und runde Schrift — junges Publikum."
+    },
+    "list": {
+      "name": "LIST",
+      "description": "Weiß und Tinte, Überschriften in Bebas Neue — LIST-Design."
+    }
+  },
+  "common": {
+    "loading": "Wird geladen…",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "add": "Hinzufügen",
+    "edit": "Bearbeiten",
+    "close": "Schließen",
+    "remove": "Entfernen",
+    "ok": "OK",
+    "yes": "Ja",
+    "no": "Nein",
+    "yesLower": "ja",
+    "noLower": "nein",
+    "required": "Pflichtfeld",
+    "title": "Titel",
+    "description": "Beschreibung",
+    "myQuests": "Meine Quests",
+    "backToQuest": "Zurück zur Quest",
+    "logout": "Abmelden",
+    "copyLink": "Link kopieren",
+    "quiz": "Quiz",
+    "saveFailed": "Speichern fehlgeschlagen"
+  },
+  "serverErrors": {
+    "passwordSignupDisabled": "Registrierung per Passwort deaktiviert: Nutze die SSO-Anmeldung.",
+    "signupClosed": "Registrierungen sind geschlossen: Bitte einen Administrator um ein Konto.",
+    "unknownAccount": "Unbekanntes Konto: Bitte einen Administrator um Zugang."
+  },
+  "questStatus": {
+    "draft": "Entwurf",
+    "published": "veröffentlicht",
+    "archived": "archiviert"
+  },
+  "spotState": {
+    "active": "aktiv",
+    "inactive": "inaktiv"
+  },
+  "shell": {
+    "admin": "Administration",
+    "medias": "Medien",
+    "settings": "Einstellungen",
+    "superAdminPrefix": "Super-Admin · ",
+    "clickToLogout": "Klicken zum Abmelden",
+    "soon": "bald"
+  },
+  "auth": {
+    "loginTitle": "Melde dich an, um eine Quest zu erstellen",
+    "registerTitle": "Erstelle dein Editor-Konto",
+    "firstTime": "Zum ersten Mal hier? ",
+    "haveAccount": "Schon ein Konto? ",
+    "login": "Anmelden",
+    "createAccount": "Konto erstellen",
+    "continueWith": "Weiter mit {{provider}}",
+    "ssoAutoCreate": "Erste Anmeldung? Dein Konto wird automatisch über SSO erstellt.",
+    "or": "oder",
+    "displayName": "Anzeigename",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "createAccountSubmit": "Konto erstellen",
+    "noMethod": "Keine Anmeldemethode ist aktiviert. Ein Administrator muss PocketBase konfigurieren.",
+    "noAccountClosed": "Noch kein Konto? Bitte einen Administrator um Zugang.",
+    "errors": {
+      "invalidEmail": "Ungültige E-Mail",
+      "passwordMin": "Mindestens 8 Zeichen",
+      "tooLong": "Zu lang",
+      "failed": "Anmeldung fehlgeschlagen",
+      "ssoFailed": "SSO-Anmeldung fehlgeschlagen"
+    }
+  },
+  "dashboard": {
+    "countQuests_one": "{{count}} Quest",
+    "countQuests_other": "{{count}} Quests",
+    "countPublished_one": "{{count}} veröffentlicht",
+    "countPublished_other": "{{count}} veröffentlicht",
+    "countDrafts_one": "{{count}} Entwurf",
+    "countDrafts_other": "{{count}} Entwürfe",
+    "newQuest": "Neue Quest",
+    "loadError": "Deine Quests konnten nicht geladen werden: {{message}}",
+    "emptyTitle": "Noch keine Quests",
+    "emptyHint": "Erstelle deine erste Quest und füge Zielbilder zum Scannen hinzu.",
+    "createFirst": "Meine erste Quest erstellen",
+    "updated": "Geändert am {{date}}",
+    "questTitle": "Titel der Quest",
+    "questTitlePlaceholder": "Sicherheitsrundgang — Werkstatt 3",
+    "slugHint": "Die öffentliche URL wird automatisch erzeugt (später änderbar).",
+    "createQuest": "Quest erstellen"
+  },
+  "experience": {
+    "notFound": "Quest nicht gefunden.",
+    "results": "Ergebnisse",
+    "copyLinkTitle": "Öffentlichen Link kopieren",
+    "unpublish": "Zurückziehen",
+    "publishAction": "Veröffentlichen",
+    "arStale": "Die AR-Spots haben sich seit der Veröffentlichung geändert: Veröffentliche erneut, damit die Lernenden die richtige Version sehen.",
+    "republish": "Neu veröffentlichen",
+    "slugLabel": "Slug · öffentliche URL",
+    "modeLabel": "Ablauf",
+    "modeFree": "Frei — Scannen in beliebiger Reihenfolge",
+    "modeSequential": "Sequenziell — feste Reihenfolge",
+    "descriptionPlaceholder": "Beschreibe die Quest kurz",
+    "shareTitle": "Quest teilen",
+    "shareHint": "Dieser QR-Code öffnet die Quest auf dem Smartphone der Lernenden, ohne Installation. Er bleibt gültig, auch wenn du den Slug änderst.",
+    "shareNotPublished": "Die Quest muss veröffentlicht sein, um erreichbar zu sein.",
+    "qrSpotsCount_one": "{{count}} QR-Spot zum Ausdrucken und Anbringen vor Ort.",
+    "qrSpotsCount_other": "{{count}} QR-Spots zum Ausdrucken und Anbringen vor Ort.",
+    "qrSpotsNone": "Füge QR-Spots für Rundgänge ohne AR-Bild hinzu.",
+    "printQr": "QR-Codes drucken",
+    "spots": "Spots",
+    "emptyTitle": "Noch keine Spots",
+    "emptyHint": "Ein Spot wird durch Scannen eines Bildes (AR) oder eines gedruckten QR-Codes freigeschaltet.",
+    "deleteTitle": "Diese Quest löschen",
+    "deleteHint": "Zugehörige Zielbilder und Inhalte werden ebenfalls gelöscht.",
+    "deleteConfirm": "„{{title}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
+    "spotOrder": "Reihenfolge #{{order}}",
+    "errors": {
+      "noSpot": "Füge vor dem Veröffentlichen mindestens einen Spot hinzu",
+      "publishFailed": "Veröffentlichen fehlgeschlagen"
+    },
+    "publish": {
+      "downloadingTargets": "Zielbilder werden geladen…",
+      "downloading": "Wird geladen…",
+      "compilingCount_one": "MindAR-Kompilierung · {{count}} Bild…",
+      "compilingCount_other": "MindAR-Kompilierung · {{count}} Bilder…",
+      "compiling": "MindAR-Kompilierung…",
+      "publishing": "Wird veröffentlicht…"
+    },
+    "addSpot": {
+      "open": "Spot hinzufügen",
+      "kindLabel": "Spot-Typ",
+      "kindImage": "AR-Bild",
+      "kindQr": "QR-Code",
+      "spotName": "Name des Spots",
+      "spotNamePlaceholder": "Werkstatt — Schweißplatz",
+      "qrHint": "Für diesen Spot wird ein eindeutiger QR-Code erzeugt: Drucke ihn aus und bringe ihn vor Ort an. Die Lernenden scannen ihn in der App (oder mit der Kamera ihres Smartphones), um die Inhalte freizuschalten, die als Blatt angezeigt werden.",
+      "dropzone": "Ziehen oder klicken",
+      "targetName": "Name des Zielbilds",
+      "targetNamePlaceholder": "Schaltschrank",
+      "imageHint": "Alle AR-Bilder der Quest werden beim Veröffentlichen in deinem Browser gemeinsam zu einer <code>.mind</code>-Datei kompiliert. Wähle ein sehr detailreiches Bild (Poster, texturreiches Foto) — glatte, einfarbige Flächen werden schlecht erkannt.",
+      "notAnImage": "Die Datei muss ein Bild sein (PNG, JPG, WebP).",
+      "uploading": "Wird zu PocketBase hochgeladen…",
+      "uploadFailed": "Hochladen fehlgeschlagen",
+      "submit": "Spot hinzufügen"
+    }
+  },
+  "target": {
+    "badgeQr": "QR-Spot",
+    "badgeAr": "AR-Spot",
+    "qrHint": "Drucke diesen QR-Code aus und bringe ihn vor Ort an. Er bleibt gültig, wenn du den Spot oder die Quest umbenennst.",
+    "imageHint": "AR-Bild · wird beim Veröffentlichen mit den anderen kompiliert.",
+    "name": "Name",
+    "order": "Reihenfolge in der Quest",
+    "physicalWidth": "Physische Breite (cm)",
+    "physicalWidthPlaceholder": "z. B. 21",
+    "state": "Status",
+    "stateActive": "Aktiv",
+    "stateInactive": "Inaktiv",
+    "descriptionPlaceholder": "Interne Notiz (für Lernende nicht sichtbar)",
+    "contentsQr": "Inhalte des Spots",
+    "contentsAr": "AR-Inhalte",
+    "emptyTitle": "Noch keine Inhalte",
+    "emptyHint": "Füge zum Start ein Textfeld oder eine Infokarte hinzu.",
+    "emptyVisualTitle": "Noch keine Inhalte zum Positionieren",
+    "emptyVisualHint": "Wechsle zur Listenansicht, um einen hinzuzufügen.",
+    "ficheTitle": "Infoblatt zum Sammeln",
+    "ficheHint": "Optional. Die Lernenden nehmen es beim Entdecken des Spots in ihre Sammlung auf und können es jederzeit wieder öffnen: Dokumente (PDF, Word, Excel, PowerPoint, ZIP…), Links, Bilder, Videos, Töne, Infokarten.",
+    "quizTitle": "Quiz",
+    "quizHint": "wird den Lernenden nach dem Spot angeboten",
+    "deleteTitle": "Diesen Spot löschen",
+    "deleteHint": "Zugehörige Inhalte werden ebenfalls gelöscht.",
+    "deleteConfirm": "Spot „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
+    "viewList": "Liste",
+    "viewVisual": "Visuell",
+    "types": {
+      "text": "Einfacher Text",
+      "info": "Infokarte (formatiert)",
+      "image": "Bild",
+      "video": "Video (Link oder Datei)",
+      "audio": "Ton (Datei oder Link)",
+      "model3d": "3D-Modell (GLB)",
+      "embed": "Iframe (Webseite)",
+      "document": "Dokument (Datei oder Link)"
+    },
+    "badges": {
+      "text": "Text",
+      "info": "Info",
+      "image": "Bild",
+      "video": "Video",
+      "audio": "Ton",
+      "model3d": "3D",
+      "embed": "iframe",
+      "document": "Dokument"
+    }
+  },
+  "content": {
+    "untitled": "Ohne Titel",
+    "deleteConfirm": "Diesen Inhalt löschen?",
+    "textBody": "Text (unformatiert)",
+    "textBodyPlaceholder": "Vor Arbeitsbeginn mit einem geprüften Spannungsprüfer die Spannungsfreiheit feststellen.",
+    "infoBody": "Inhalt der Infokarte",
+    "infoBodyPlaceholder": "Überschriften, Listen, Fettdruck… die AR-Darstellung wird automatisch gestaltet.",
+    "source": "Quelle",
+    "sourceLink": "Link",
+    "sourceFile": "Datei",
+    "urlEmbed": "URL der anzuzeigenden Seite",
+    "urlVideo": "Link zum Video",
+    "urlDocument": "Link zum Dokument",
+    "urlAudio": "Link zur Audiodatei",
+    "fileImage": "Bild",
+    "fileVideo": "Videodatei (MP4 / WebM, max. 50 MB)",
+    "fileAudio": "Audiodatei (MP3, M4A, OGG, WAV)",
+    "fileDocument": "Datei (PDF, Word, Excel, PowerPoint, ZIP… max. 50 MB)",
+    "fileGlb": "GLB-Datei",
+    "currentFile": "aktuell:",
+    "pickFromLibrary": "Aus der Mediathek wählen",
+    "sizeKb": "{{size}} KB",
+    "removeFile": "Aktuelle Datei löschen",
+    "editing": "Bearbeiten · {{type}}",
+    "placement": "Platzierung",
+    "placementScene": "Am Spot",
+    "placementFiche": "Im Infoblatt",
+    "order": "Reihenfolge",
+    "visible": "Sichtbar",
+    "addToFiche": "Zum Infoblatt hinzufügen",
+    "addContent": "Inhalt hinzufügen",
+    "type": "Typ",
+    "titleOptional": "Titel (optional)",
+    "titlePlaceholder": "Freischaltverfahren",
+    "defaultTransform": "Standard-3D-Position: (0, 0, 0), Skalierung 1. Später in der Ansicht „Visuell“ anpassbar.",
+    "hints": {
+      "video": "In AR wird eine Videodatei direkt auf dem Zielbild abgespielt (Tippen = Wiedergabe/Pause); ein YouTube-/Vimeo-Link öffnet sich in einem Vollbild-Player.",
+      "audio": "In AR tippen die Lernenden auf das Lautsprechersymbol, um den Ton abzuspielen.",
+      "model3d": "Das Modell erscheint auf dem Zielbild; Tippen öffnet es in einem 3D-Viewer (Drehen, Zoomen).",
+      "document": "Die Lernenden öffnen das Dokument im Browser oder laden es herunter. In AR erscheint es als Symbol zum Antippen.",
+      "embed": "Wird im Vollbild angezeigt, wenn die Lernenden auf die Markierung tippen. Manche Websites verbieten das Einbetten (X-Frame-Options): Teste den Link."
+    },
+    "link": {
+      "invalid": "Ungültige URL (nur http oder https).",
+      "audioFile": "Direkte Audiodatei erkannt.",
+      "notAudio": "Dieser Link sieht nicht nach einer Audiodatei aus (.mp3, .m4a, .ogg…). Er muss direkt auf die Datei verweisen.",
+      "videoFile": "Direkte Videodatei — wird in AR auf dem Zielbild abgespielt.",
+      "embedAsIs": "Link wird unverändert eingebettet (externer Player).",
+      "providerDetected": "{{provider}} erkannt — eingebetteter Player.",
+      "videoPreview": "Videovorschau"
+    },
+    "errors": {
+      "emptyText": "Der Text ist leer.",
+      "invalidUrl": "Gib eine gültige http(s)-URL ein.",
+      "noFile": "Wähle eine Datei.",
+      "invalidLink": "Gib einen gültigen http(s)-Link ein.",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "addFailed": "Hinzufügen fehlgeschlagen"
+    }
+  },
+  "quiz": {
+    "add": "Quiz zu diesem Spot hinzufügen",
+    "badgeActive": "Quiz aktiv",
+    "badgeInactive": "Quiz deaktiviert",
+    "badgeRequired": "Pflicht",
+    "badgeOptional": "optional",
+    "offered": "Lernenden anbieten",
+    "required": "Pflicht zum Abschließen der Quest",
+    "requiredHelp": "Nicht angehakt: Bonus-Quiz, die Lernenden können es machen, ohne dass es ihren Fortschritt blockiert.",
+    "title": "Titel des Quiz",
+    "titlePlaceholder": "Prüfe, was du dir gemerkt hast",
+    "passPercent": "Bestehensgrenze (%)",
+    "intro": "Einleitung (optional)",
+    "questionN": "Frage {{n}}",
+    "multiple": "Mehrere Antworten möglich",
+    "questionTextLabel": "Text der Frage {{n}}",
+    "questionPlaceholder": "Was muss vor dem Öffnen des Schranks getan werden?",
+    "choiceCorrectLabel": "Antwort {{n}} richtig",
+    "choiceTextLabel": "Antwort {{choice}} der Frage {{question}}",
+    "choicePlaceholder": "Antwort {{n}}",
+    "removeChoice": "Antwort entfernen",
+    "addChoice": "+ Antwort hinzufügen",
+    "explanationLabel": "Erklärung zu Frage {{n}}",
+    "explanationPlaceholder": "Erklärung nach der Korrektur (optional)",
+    "addQuestion": "+ Frage hinzufügen",
+    "serverSideNote": "Die richtigen Antworten werden nie an die Lernenden gesendet: Die Korrektur erfolgt auf dem Server.",
+    "delete": "Quiz löschen",
+    "deleteConfirm": "Dieses Quiz und alle Ergebnisse löschen?",
+    "save": "Quiz speichern",
+    "saved": "Gespeichert ✓",
+    "errors": {
+      "noQuestion": "Füge mindestens eine Frage hinzu.",
+      "emptyText": "Frage {{n}}: Der Fragetext ist leer.",
+      "minChoices": "Frage {{n}}: Es sind mindestens 2 Antworten nötig.",
+      "noCorrect": "Frage {{n}}: Markiere mindestens eine richtige Antwort.",
+      "singleCorrect": "Frage {{n}}: Nur eine richtige Antwort, oder aktiviere „mehrere Antworten“."
+    }
+  },
+  "results": {
+    "title": "Ergebnisse",
+    "loadError": "Die Ergebnisse konnten nicht geladen werden.",
+    "csvLearners": "CSV Lernende",
+    "csvAttempts": "CSV Versuche",
+    "learners": "Lernende",
+    "completed": "Abgeschlossen",
+    "quizAttempts": "Quiz-Versuche",
+    "emptyTitle": "Noch keine Ergebnisse",
+    "emptyHint": "Lernende erscheinen hier ab ihrer ersten Entdeckung (identifiziert über den Code ihres Lernausweises, ohne personenbezogene Daten).",
+    "disabled": "deaktiviert",
+    "attemptsCount_one": "{{count}} Versuch",
+    "attemptsCount_other": "{{count}} Versuche",
+    "learnersCount_one": "{{count}} Lernende(r)",
+    "learnersCount_other": "{{count}} Lernende",
+    "average": "Durchschnitt {{value}} %",
+    "passRate": "Bestehensquote {{value}} %",
+    "percent": "{{value}} %",
+    "colCard": "Ausweis",
+    "colSpots": "Spots",
+    "colCompleted": "Abgeschlossen",
+    "colLastActivity": "Letzte Aktivität",
+    "requiredTitle": "Pflicht",
+    "csv": {
+      "code": "Code",
+      "name": "Name",
+      "completed": "Quest abgeschlossen",
+      "discovered": "Entdeckte Spots",
+      "totalSpots": "Spots gesamt",
+      "quiz": "Quiz {{spot}} (%)",
+      "quizRequired": "Quiz {{spot}} (Pflicht) (%)",
+      "lastActivity": "Letzte Aktivität",
+      "date": "Datum",
+      "spot": "Spot",
+      "score": "Punkte",
+      "outOf": "Von",
+      "passed": "Bestanden"
+    }
+  },
+  "medias": {
+    "title": "Mediathek",
+    "fileCount_one": "{{count}} Datei",
+    "fileCount_other": "{{count}} Dateien",
+    "import": "Dateien importieren",
+    "intro": "Deine importierten Dateien und alle, die bereits in deinen Quests verwendet werden. In einem Inhalt erstellt „Aus der Mediathek wählen“ eine Kopie: Das Löschen einer Datei hier beschädigt nie eine Quest.",
+    "filterAll": "Alle",
+    "sourceLabel": "Herkunft",
+    "sourceAll": "Alle",
+    "sourceLibrary": "Meine Bibliothek",
+    "sourceQuests": "In meinen Quests",
+    "searchPlaceholder": "Suchen…",
+    "searchLabel": "Medium suchen",
+    "loadError": "Die Mediathek konnte nicht geladen werden.",
+    "emptyTitle": "Mediathek leer",
+    "emptyHint": "Importiere Bilder, Videos, Töne, 3D-Modelle oder Dokumente, um sie in deinen Quests wiederzuverwenden.",
+    "noMatchTitle": "Keine passenden Dateien",
+    "noMatchHint": "Ändere den Filter oder die Suche.",
+    "open": "{{title}} öffnen",
+    "nameLabel": "Name des Mediums",
+    "libraryBadge": "Bibliothek",
+    "download": "Herunterladen",
+    "rename": "Umbenennen",
+    "deleteConfirm": "„{{title}}“ aus deiner Bibliothek löschen?",
+    "logoTitle": "Logo · {{title}}",
+    "fallbackQuest": "Quest",
+    "fallbackSpot": "Spot",
+    "kinds": {
+      "image": "Bilder",
+      "video": "Videos",
+      "audio": "Töne",
+      "model3d": "3D",
+      "document": "Dokumente"
+    },
+    "usage": {
+      "types": {
+        "image": "Bild",
+        "video": "Video",
+        "audio": "Ton",
+        "model3d": "3D-Modell",
+        "document": "Dokument"
+      },
+      "inFiche": "{{type}} · Infoblatt",
+      "arImage": "AR-Bild",
+      "logo": "Logo"
+    },
+    "errors": {
+      "tooBig": "„{{name}}“ ist größer als 50 MB.",
+      "importFailed": "Import fehlgeschlagen",
+      "downloadFailed": "Download fehlgeschlagen (HTTP {{status}})"
+    }
+  },
+  "mediaPicker": {
+    "title": "Aus der Mediathek wählen",
+    "searchPlaceholder": "Suchen (Name, Quest, Spot…)",
+    "empty": "Keine kompatiblen Dateien. Importiere welche über die Seite „Medien“.",
+    "use": "{{title}} verwenden",
+    "copying": "Wird kopiert…"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "language": {
+      "title": "Sprache der Oberfläche",
+      "hint": "In deinem Konto gespeichert: Der Editor öffnet sich auf all deinen Geräten in dieser Sprache."
+    },
+    "errors": {
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "profile": {
+      "title": "Profil",
+      "saved": "Profil gespeichert.",
+      "avatarAlt": "Avatar",
+      "displayName": "Anzeigename",
+      "email": "E-Mail",
+      "verified": "verifiziert",
+      "notVerified": "nicht verifiziert",
+      "superAdmin": "Super-Admin",
+      "avatar": "Avatar (Bild, max. 5 MB)",
+      "save": "Profil speichern"
+    },
+    "defaults": {
+      "title": "Standard-Identität neuer Quests",
+      "hint": "Vorlage, Farbe, Name und Logo werden automatisch auf jede Quest angewendet, die du erstellst (später pro Quest änderbar).",
+      "theme": "Vorlage für Lernende",
+      "themeDefault": "Standard ({{name}})",
+      "brandColor": "Markenfarbe",
+      "pickColor": "Standardfarbe wählen",
+      "colorFormat": "Erwartetes Format: #RRGGBB",
+      "colorError": "Farbe im Format #RRGGBB.",
+      "brandName": "Name der Organisation",
+      "brandNamePlaceholder": "z. B. Abteilung Weiterbildung",
+      "logo": "Logo (PNG, JPG, WebP oder SVG · 2 MB)",
+      "logoAlt": "Standardlogo",
+      "save": "Standardwerte speichern",
+      "saved": "Wird auf deine nächsten Quests angewendet."
+    },
+    "password": {
+      "title": "Passwort",
+      "hint": "Wenn du dich nur per SSO anmeldest (Authentik…), wird dein Passwort von deinem Identitätsanbieter verwaltet.",
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "confirm": "Bestätigung",
+      "submit": "Passwort ändern",
+      "tooShort": "Mindestens 8 Zeichen.",
+      "mismatch": "Die beiden Passwörter stimmen nicht überein.",
+      "changed": "Passwort geändert.",
+      "wrongCurrent": "Aktuelles Passwort ist falsch."
+    },
+    "linked": {
+      "title": "Verknüpfte Konten (SSO)",
+      "hint": "Mit deinem Konto verknüpfte Identitätsanbieter. Ein Konto wird verknüpft, indem du dich einmal über die SSO-Schaltfläche der Anmeldeseite anmeldest.",
+      "none": "Kein SSO-Konto verknüpft — Anmeldung per E-Mail und Passwort.",
+      "unlink": "Trennen",
+      "unlinkConfirm": "Konto {{provider}} trennen? Du kannst dich damit erst wieder anmelden, wenn es erneut verknüpft ist."
+    },
+    "session": {
+      "title": "Sitzung",
+      "hint": "Sitzung gültig bis {{date}} (wird bei jedem Besuch verlängert)."
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "subtitle": "Nur für Super-Admins.",
+    "signupTitle": "Registrierung von Editoren",
+    "providersHint": "Identitätsanbieter (Authentik, Keycloak, Entra ID, Google…) werden in <pblink>PocketBase → Settings → Auth providers</pblink> konfiguriert — die Anmeldeseite bietet sie automatisch an. Siehe <code>docs/SSO-Authentik.md</code>.",
+    "usersTitle": "Editor-Konten",
+    "colAccount": "Konto",
+    "colVerified": "E-Mail verifiziert",
+    "colQuests": "Quests",
+    "colRole": "Rolle",
+    "roleOf": "Rolle von {{email}}",
+    "roleEditor": "Editor",
+    "roleAdmin": "Super-Admin",
+    "questsTitle": "Alle Quests",
+    "colQuest": "Quest",
+    "colStatus": "Status",
+    "colOwner": "Eigentümer",
+    "ownerOf": "Eigentümer von {{title}}",
+    "transferConfirm": "„{{title}}“ an {{email}} übertragen?",
+    "bootstrap": "Bootstrap: Die in der Variable <code>INSITU_SUPERADMINS</code> aufgeführten E-Mail-Adressen werden bei ihrer Anmeldung Super-Admin, <strong>sofern die E-Mail verifiziert ist</strong> (SSO-Anmeldung oder im PocketBase-Dashboard verifiziertes Konto).",
+    "signup": {
+      "open": {
+        "title": "Offen",
+        "hint": "Jeder kann ein Editor-Konto erstellen (E-Mail + Passwort oder SSO)."
+      },
+      "sso": {
+        "title": "Nur SSO",
+        "hint": "Konten werden bei der ersten SSO-Anmeldung erstellt. Registrierung per Passwort wird abgelehnt."
+      },
+      "closed": {
+        "title": "Geschlossen",
+        "hint": "Keine freie Registrierung, auch nicht per SSO: Nur bestehende Konten können sich anmelden."
+      }
+    }
+  },
+  "print": {
+    "summary_one": "{{count}} QR-Spot · A4-Format, eine Karte pro Spot",
+    "summary_other": "{{count}} QR-Spots · A4-Format, eine Karte pro Spot",
+    "print": "Drucken",
+    "questSubtitle": "Scanne, um die Quest zu starten",
+    "spotSubtitle": "{{quest}} · mit der InSitu-App oder der Kamera scannen"
+  },
+  "appearance": {
+    "title": "Darstellung für Lernende",
+    "subtitle": "Grafische Vorlage, Farbe und Identität deiner Organisation.",
+    "theme": "Vorlage",
+    "brandColor": "Markenfarbe",
+    "pickColor": "Farbe wählen",
+    "resetColor": "Zurück zur Farbe der Vorlage",
+    "emptyColorHint": "Leer = Farbe der Vorlage.",
+    "brandName": "Name der Organisation",
+    "brandNamePlaceholder": "Schulungswerkstatt Nord",
+    "logo": "Logo (PNG, JPG, WebP oder SVG · 2 MB)",
+    "logoAlt": "Aktuelles Logo",
+    "previewProgress": "1 / 3 entdeckt",
+    "previewScan": "Scannen",
+    "previewLabel": "Vorschau für Lernende"
+  },
+  "visual": {
+    "modeTranslate": "Verschieben (W)",
+    "modeRotate": "Drehen (E)",
+    "modeScale": "Skalieren (R)",
+    "contents": "Inhalte",
+    "noContent": "Keine Inhalte",
+    "untitled": "ohne Titel",
+    "unitHint": "1 Einheit = Breite des Zielbilds",
+    "saving": "Wird gespeichert…",
+    "upToDate": "Aktuell",
+    "properties": "Eigenschaften",
+    "noSelection": "Kein Inhalt ausgewählt. Klicke auf ein Objekt in der Szene oder in der Liste.",
+    "position": "Position",
+    "rotation": "Drehung (°)",
+    "scale": "Skalierung",
+    "uniform": "Einheitlich",
+    "reset": "Transformation zurücksetzen",
+    "help": "Position in Ebeneneinheiten (1 = Breite des Zielbilds). Drehung in Grad. Nutze diese Felder für die Feinjustierung; das 3D-Gizmo eignet sich besser für grobe Änderungen.",
+    "emptyCard": "(leere Karte)"
+  },
+  "qr": {
+    "ariaLabel": "QR-Code: {{label}}",
+    "copied": "Kopiert ✓"
+  },
+  "quill": {
+    "placeholder": "Schreibe deinen Inhalt…"
+  },
+  "compile": {
+    "readImage": "Dieses Bild kann nicht gelesen werden",
+    "readFile": "Die Datei kann nicht gelesen werden",
+    "download": "HTTP {{status}} beim Herunterladen von {{url}}"
+  }
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { isFicheItem, pb, pbFileUrl, type ArContentRecord, type ExperienceRecord, type TargetRecord } from '../lib/pb';
 import { isQuestComplete, loadProgress, markDiscovered, resetProgress, stampCompletion, targetHues } from '../lib/progress';
 import { capturePolaroid, dropPolaroids, loadPolaroid, savePolaroid } from '../lib/polaroid';
@@ -7,6 +8,7 @@ import { imageSpotsInAnchorOrder, parseScan, spotKind } from '../lib/spots';
 import { startQrScan } from '../lib/qrScan';
 import { pullProgress, pushProgress, resetServerProgress } from '../lib/progressSync';
 import { LearnerChip } from '../ui/LearnerChip';
+import { LanguageSelect } from '../ui/LanguageSelect';
 import { QuizPanel } from '../ui/QuizPanel';
 import { fetchQuestQuizzes, type QuestQuizInfo } from '../lib/quiz';
 import { resolveTheme, themeFontsHref, type ResolvedTheme } from '../lib/themes';
@@ -15,6 +17,7 @@ import { Button, IconButton, Spinner } from '../ui';
 import { ContentOverlay, hasOverlay } from '../ui/MediaOverlays';
 import { SpotSheet } from '../ui/SpotSheet';
 import { QrCamera } from '../ui/QrCamera';
+import { cameraErrorText } from '../lib/errors';
 
 type Phase = 'loading' | 'error' | 'landing' | 'starting' | 'scan';
 /** 'ar' = MindAR image tracking (+ QR read from its camera feed); 'qr' = plain camera, QR only. */
@@ -47,6 +50,7 @@ interface Toast {
 export default function ExperiencePage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const debugMode = searchParams.get('debug') === '1';
   const [phase, setPhase] = useState<Phase>('loading');
@@ -54,7 +58,8 @@ export default function ExperiencePage() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<LoadedData | null>(null);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
-  const [tracking, setTracking] = useState<{ state: TrackingState; label: string }>({ state: 'idle', label: 'Prêt' });
+  // The 'idle' label ("Prêt") is translated at render time, in ArOverlay.
+  const [tracking, setTracking] = useState<{ state: TrackingState; label: string }>({ state: 'idle', label: '' });
   const [toast, setToast] = useState<Toast | null>(null);
   const [overlay, setOverlay] = useState<ArContentRecord | null>(null);
   const [sheetSpot, setSheetSpot] = useState<TargetRecord | null>(null);
@@ -144,16 +149,14 @@ export default function ExperiencePage() {
       } catch (err) {
         if (cancelled) return;
         const status = (err as { status?: number })?.status;
-        if (status === 404) {
-          setError('Cette quête n\'existe pas ou n\'est pas publique.');
-        } else {
-          setError((err as Error)?.message || 'Erreur de chargement');
-        }
+        // PocketBase messages are English-only → translated text instead.
+        setError(status === 404 ? t('quest.notFound') : t('quest.loadError'));
         setPhase('error');
       }
     })();
 
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
   /** Record a discovery (once) and give feedback. QR spots open their sheet directly. */
@@ -171,21 +174,21 @@ export default function ExperiencePage() {
     const hasFiche = current.contents.some((c) => c.target === spot.id && isFicheItem(c));
     if (via === 'qr') setSheetSpot(spot);
     if (firstTime && hasFiche) {
-      showToast({ tone: 'success', title: 'Fiche collectée', text: spot.name });
+      showToast({ tone: 'success', title: t('fiche.collected'), text: spot.name });
     } else if (firstTime && via === 'ar') {
-      showToast({ tone: 'success', title: 'Nouveau découvert', text: spot.name });
+      showToast({ tone: 'success', title: t('toast.newDiscovery'), text: spot.name });
     }
-  }, [slug, showToast]);
+  }, [slug, showToast, t]);
 
   // Quest completion = every spot discovered + every required quiz passed. Stamped once, when
   // the quiz info is known (otherwise a required quiz could be skipped by a fast learner).
   useEffect(() => {
     if (!slug || !data || quizSpots === null) return;
     if (stampCompletion(slug, spotIds, requiredQuizSpots)) {
-      showToast({ tone: 'success', title: 'Quête terminée', text: 'Bravo, tu as tout validé !' }, 4000);
+      showToast({ tone: 'success', title: t('toast.questComplete'), text: t('toast.questCompleteText') }, 4000);
       pushProgress(data.experience.id, slug).catch((err) => console.warn('[progress] sync failed', err));
     }
-  }, [slug, data, quizSpots, spotIds, requiredQuizSpots, discovered, progressVersion, showToast]);
+  }, [slug, data, quizSpots, spotIds, requiredQuizSpots, discovered, progressVersion, showToast, t]);
 
   // Deep link from a printed QR scanned with the phone's own camera: /e/<slug>?spot=<id>
   useEffect(() => {
@@ -197,7 +200,7 @@ export default function ExperiencePage() {
     next.delete('spot');
     setSearchParams(next, { replace: true });
     if (spot) unlockSpot(spot, 'qr');
-    else showToast({ tone: 'warn', title: 'Spot introuvable', text: 'Ce QR code ne correspond à aucun spot actif de cette quête.' });
+    else showToast({ tone: 'warn', title: t('toast.spotNotFound'), text: t('toast.spotNotFoundText') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -212,7 +215,7 @@ export default function ExperiencePage() {
     setSearchParams(next, { replace: true });
     const spot = data.targets.find((t) => t.id === spotId);
     if (spot && loadProgress(slug).discovered.includes(spot.id)) setFicheSpot(spot);
-    else showToast({ tone: 'info', title: 'Fiche pas encore collectée', text: 'Découvre ce spot pour la récupérer.' });
+    else showToast({ tone: 'info', title: t('fiche.notCollectedTitle'), text: t('fiche.notCollectedText') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -232,20 +235,20 @@ export default function ExperiencePage() {
       try {
         const other = await pb.collection('targets').getOne<TargetRecord>(result.spotId);
         if (other.experience !== experience.id) {
-          return showToast({ tone: 'info', title: 'Autre quête', text: 'Ce QR code appartient à une autre quête.', action: { label: 'Ouvrir', to: `/s/${other.id}` } }, 5000);
+          return showToast({ tone: 'info', title: t('toast.otherQuest'), text: t('toast.otherQuestSpotText'), action: { label: t('common.open'), to: `/s/${other.id}` } }, 5000);
         }
       } catch { /* not found / not public */ }
-      return showToast({ tone: 'warn', title: 'Spot inactif', text: 'Ce QR code ne correspond à aucun spot actif.' });
+      return showToast({ tone: 'warn', title: t('toast.spotInactive'), text: t('toast.spotInactiveText') });
     }
     if (result?.kind === 'quest') {
       if (result.questId === experience.id || result.slug === experience.slug) {
-        return showToast({ tone: 'info', title: 'Tu es déjà dans cette quête' });
+        return showToast({ tone: 'info', title: t('toast.alreadyInQuest') });
       }
       const to = result.questId ? `/q/${result.questId}` : `/e/${encodeURIComponent(result.slug!)}`;
-      return showToast({ tone: 'info', title: 'Autre quête', text: 'Ce QR code ouvre une autre quête.', action: { label: 'Ouvrir', to } }, 5000);
+      return showToast({ tone: 'info', title: t('toast.otherQuest'), text: t('toast.otherQuestText'), action: { label: t('common.open'), to } }, 5000);
     }
-    showToast({ tone: 'warn', title: 'QR code non reconnu', text: 'Ce n\'est pas un QR code InSitu.' });
-  }, [unlockSpot, showToast]);
+    showToast({ tone: 'warn', title: t('toast.unknownQr'), text: t('toast.unknownQrText') });
+  }, [unlockSpot, showToast, t]);
 
   // Start the camera
   async function startScan() {
@@ -255,7 +258,7 @@ export default function ExperiencePage() {
     if (!canRunAr) {
       // No AR image spots → camera for QR codes only.
       setScanMode('qr');
-      setTracking({ state: 'searching', label: 'Vise un QR code' });
+      setTracking({ state: 'searching', label: t('scan.aimQr') });
       setPhase('starting');
       return; // <QrCamera> mounts and reports readiness / errors
     }
@@ -274,7 +277,7 @@ export default function ExperiencePage() {
         contents: contents.filter((c) => !isFicheItem(c)),
         initialDiscovered: discovered,
         onTrackingState: (state, label) => {
-          setTracking({ state, label: state === 'searching' ? 'Cadre une image ou un QR code' : label });
+          setTracking({ state, label: state === 'searching' ? t('scan.aimImageOrQr') : label });
           if (state === 'lost') setFoundSpot(null);
         },
         onTargetFound: async (target, isFirstTime) => {
@@ -298,7 +301,7 @@ export default function ExperiencePage() {
       setPhase('scan');
     } catch (err) {
       console.error(err);
-      setError((err as Error)?.message || 'Échec démarrage caméra');
+      setError(cameraErrorText(err, t('scan.cameraStartFailed')));
       setPhase('error');
     }
   }
@@ -326,7 +329,7 @@ export default function ExperiencePage() {
 
   function handleReset() {
     if (!slug) return;
-    if (!confirm('Réinitialiser ta progression pour cette quête ?')) return;
+    if (!confirm(t('quest.resetConfirm'))) return;
     resetProgress(slug);
     dropPolaroids(slug);
     setDiscovered(new Set());
@@ -347,7 +350,7 @@ export default function ExperiencePage() {
           onCode={(text) => { void handleScan(text); }}
           onReady={() => setPhase('scan')}
           onError={(err) => {
-            setError((err as Error)?.message || 'Impossible d\'accéder à la caméra');
+            setError(cameraErrorText(err, t('scan.cameraAccessFailed')));
             setPhase('error');
           }}
         />
@@ -374,7 +377,7 @@ export default function ExperiencePage() {
       {phase === 'starting' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-base z-30">
           <Spinner className="w-8 h-8 text-blue-400" />
-          <p className="mt-4 text-[13px] text-zinc-400">Démarrage de la caméra…</p>
+          <p className="mt-4 text-[13px] text-zinc-400">{t('scan.starting')}</p>
         </div>
       )}
       {cameraOn && data && (
@@ -484,16 +487,18 @@ function DebugOverlay({ snap }: { snap: DebugSnapshot[] }) {
 
 // ─── LoadingView ──────────────────────────────────────────────
 function LoadingView() {
+  const { t } = useTranslation();
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-base z-30">
       <Spinner className="w-7 h-7 text-blue-400" />
-      <p className="mt-3 text-[13px] text-zinc-500">Chargement de la quête…</p>
+      <p className="mt-3 text-[13px] text-zinc-500">{t('quest.loading')}</p>
     </div>
   );
 }
 
 // ─── ErrorView ────────────────────────────────────────────────
 function ErrorView({ message }: { message: string }) {
+  const { t } = useTranslation();
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-base z-30 p-8 text-center">
       <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center">
@@ -503,7 +508,7 @@ function ErrorView({ message }: { message: string }) {
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
       </div>
-      <p className="mt-4 text-[16px] font-semibold">Quête indisponible</p>
+      <p className="mt-4 text-[16px] font-semibold">{t('quest.unavailable')}</p>
       <p className="mt-2 max-w-sm text-[13px] text-zinc-400">{message}</p>
     </div>
   );
@@ -537,6 +542,7 @@ function LandingView({
   onReset: () => void;
   onOpenSpot: (spot: TargetRecord) => void;
 }) {
+  const { t } = useTranslation();
   const count = discovered.size;
   const total = targets.length;
   const pct = total > 0 ? (count / total) * 100 : 0;
@@ -552,7 +558,7 @@ function LandingView({
         {experience.logo || experience.brandName ? (
           <div className="flex items-center gap-2 min-w-0" data-testid="quest-brand">
             {experience.logo && (
-              <img src={pbFileUrl(experience, experience.logo)} alt={experience.brandName || 'Logo'} className="h-8 max-w-[120px] object-contain" />
+              <img src={pbFileUrl(experience, experience.logo)} alt={experience.brandName || t('quest.logoAlt')} className="h-8 max-w-[120px] object-contain" />
             )}
             {experience.brandName && <span className="text-[13px] font-semibold text-zinc-200 truncate">{experience.brandName}</span>}
           </div>
@@ -565,9 +571,10 @@ function LandingView({
               onClick={onReset}
               className="text-[11px] text-zinc-500 hover:text-zinc-300 underline-offset-2 hover:underline"
             >
-              Réinitialiser
+              {t('quest.reset')}
             </button>
           )}
+          <LanguageSelect />
           <LearnerChip />
         </div>
       </header>
@@ -585,12 +592,12 @@ function LandingView({
             <div className="flex items-baseline gap-1.5">
               <span className="text-3xl font-semibold heading-tight">{count}</span>
               <span className="text-zinc-500 text-2xl font-medium">/ {total}</span>
-              <span className="ml-2 text-[11px] text-zinc-500">découvert{count > 1 ? 's' : ''}</span>
+              <span className="ml-2 text-[11px] text-zinc-500">{t('quest.discovered', { count })}</span>
             </div>
             {completed && (
               <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5">
                 <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
-                Complétée
+                {t('quest.completed')}
               </span>
             )}
           </div>
@@ -600,11 +607,11 @@ function LandingView({
           {quizIds.length > 0 && (
             <p className="mt-2 text-[11px] text-zinc-500" data-testid="quiz-summary">
               {requiredIds.length > 0 && (
-                <>Quiz obligatoires : <span className="text-zinc-300 font-medium">{passedOf(requiredIds)} / {requiredIds.length}</span></>
+                <>{t('quest.quizRequired')} <span className="text-zinc-300 font-medium">{passedOf(requiredIds)} / {requiredIds.length}</span></>
               )}
               {requiredIds.length > 0 && optionalIds.length > 0 && <span className="mx-1.5">·</span>}
               {optionalIds.length > 0 && (
-                <>Quiz bonus : <span className="text-zinc-300 font-medium">{passedOf(optionalIds)} / {optionalIds.length}</span></>
+                <>{t('quest.quizBonus')} <span className="text-zinc-300 font-medium">{passedOf(optionalIds)} / {optionalIds.length}</span></>
               )}
             </p>
           )}
@@ -612,15 +619,15 @@ function LandingView({
 
         {total === 0 && (
           <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center">
-            <p className="text-[13px] text-zinc-400">Cette quête n'a pas encore de spot.</p>
+            <p className="text-[13px] text-zinc-400">{t('quest.noSpots')}</p>
           </div>
         )}
 
         {total > 0 && (
           <div className="mt-7 grid grid-cols-3 gap-3">
-            {targets.map((t) => (
-              <Slot key={t.id} target={t} slug={slug} unlocked={discovered.has(t.id)} onOpen={() => onOpenSpot(t)} flat={flat}
-                    quiz={quizSpots[t.id] ? { required: quizSpots[t.id].required, passed: !!quizResults[t.id]?.passed } : null} />
+            {targets.map((spot) => (
+              <Slot key={spot.id} target={spot} slug={slug} unlocked={discovered.has(spot.id)} onOpen={() => onOpenSpot(spot)} flat={flat}
+                    quiz={quizSpots[spot.id] ? { required: quizSpots[spot.id].required, passed: !!quizResults[spot.id]?.passed } : null} />
             ))}
           </div>
         )}
@@ -633,7 +640,7 @@ function LandingView({
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/>
           </svg>
-          {count > 0 && count < total ? 'Continuer le scan' : count >= total && total > 0 ? 'Rescanner' : 'Scanner'}
+          {count > 0 && count < total ? t('quest.continueScan') : count >= total && total > 0 ? t('quest.rescan') : t('quest.scan')}
         </Button>
       </div>
     </div>
@@ -644,19 +651,20 @@ function LandingView({
 function FicheCollection({ targets, discovered, counts, onOpen }: {
   targets: TargetRecord[]; discovered: Set<string>; counts: Record<string, number>; onOpen: (spot: TargetRecord) => void;
 }) {
-  const withFiche = targets.filter((t) => counts[t.id]);
+  const { t } = useTranslation();
+  const withFiche = targets.filter((spot) => counts[spot.id]);
   if (withFiche.length === 0) return null;
-  const collected = withFiche.filter((t) => discovered.has(t.id));
+  const collected = withFiche.filter((spot) => discovered.has(spot.id));
   return (
-    <section className="mt-8" data-testid="fiche-collection" aria-label="Mes fiches">
+    <section className="mt-8" data-testid="fiche-collection" aria-label={t('fiche.myFiches')}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold heading-tight text-zinc-100">Mes fiches</h2>
-        <span className="text-[11px] text-zinc-500">{collected.length} / {withFiche.length} collectée{collected.length > 1 ? 's' : ''}</span>
+        <h2 className="text-[15px] font-semibold heading-tight text-zinc-100">{t('fiche.myFiches')}</h2>
+        <span className="text-[11px] text-zinc-500">{t('fiche.collectedCount', { count: collected.length, total: withFiche.length })}</span>
       </div>
       <ul className="mt-3 space-y-2">
-        {withFiche.map((t) => discovered.has(t.id) ? (
-          <li key={t.id}>
-            <button onClick={() => onOpen(t)} aria-label={`Ouvrir la fiche collectée ${t.name}`}
+        {withFiche.map((spot) => discovered.has(spot.id) ? (
+          <li key={spot.id}>
+            <button onClick={() => onOpen(spot)} aria-label={t('fiche.openCollected', { name: spot.name })}
                     className="w-full flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left active:scale-[0.99] transition-transform">
               <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
                 <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -664,18 +672,18 @@ function FicheCollection({ targets, discovered, counts, onOpen }: {
                 </svg>
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[13px] font-semibold text-white truncate">{t.name}</span>
-                <span className="block text-[11px] text-zinc-500">{counts[t.id]} élément{counts[t.id] > 1 ? 's' : ''}</span>
+                <span className="block text-[13px] font-semibold text-white truncate">{spot.name}</span>
+                <span className="block text-[11px] text-zinc-500">{t('fiche.items', { count: counts[spot.id] })}</span>
               </span>
               <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" /></svg>
             </button>
           </li>
         ) : (
-          <li key={t.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-white/10 px-3 py-2.5" aria-label="Fiche à découvrir">
+          <li key={spot.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-white/10 px-3 py-2.5" aria-label={t('fiche.toDiscover')}>
             <span className="w-9 h-9 rounded-xl bg-white/[0.04] flex items-center justify-center text-zinc-600 shrink-0">
               <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
             </span>
-            <span className="text-[12px] text-zinc-500">Fiche à découvrir</span>
+            <span className="text-[12px] text-zinc-500">{t('fiche.toDiscover')}</span>
           </li>
         ))}
       </ul>
@@ -688,6 +696,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
   /** Flat templates: plain tiles instead of gradients. */
   flat: boolean;
 }) {
+  const { t } = useTranslation();
   const isQr = spotKind(target) === 'qr';
   if (unlocked) {
     const polaroid = loadPolaroid(slug, target.id);
@@ -695,7 +704,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
     return (
       <button
         onClick={onOpen}
-        aria-label={`Ouvrir la fiche ${target.name}`}
+        aria-label={t('quest.slot.open', { name: target.name })}
         className="theme-dark relative aspect-square rounded-2xl overflow-hidden text-left shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.10),0_1px_2px_rgba(0,0,0,0.4),0_8px_24px_rgba(0,0,0,0.35)] animate-unlock active:scale-[0.97] transition-transform"
       >
         {thumb ? (
@@ -719,11 +728,11 @@ function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
             quiz.passed ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
               : quiz.required ? 'bg-blue-500/30 border-blue-400/40 text-blue-100' : 'bg-black/35 border-white/15 text-white/75'
           }`}>
-            {quiz.required ? 'quiz' : 'bonus'}{quiz.passed ? ' ✓' : ''}
+            {quiz.required ? t('quest.slot.quiz') : t('quest.slot.bonus')}{quiz.passed ? ' ✓' : ''}
           </div>
         ) : polaroid && (
           <div className="absolute top-1.5 left-1.5 text-[8px] uppercase tracking-wider text-white/60 font-medium px-1.5 py-0.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">
-            souvenir
+            {t('quest.slot.souvenir')}
           </div>
         )}
       </button>
@@ -732,7 +741,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
   if (flat) {
     return (
       <div className="relative aspect-square rounded-2xl bg-elevated flex items-center justify-center text-zinc-600"
-           aria-label={isQr ? 'Spot QR à découvrir' : 'Spot AR à découvrir'}>
+           aria-label={isQr ? t('quest.slot.lockedQr') : t('quest.slot.lockedAr')}>
         {isQr ? <QrGlyph className="w-5 h-5" /> : (
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -747,7 +756,7 @@ function Slot({ slug, target, unlocked, onOpen, quiz, flat }: {
     <div
       className="theme-dark relative aspect-square rounded-2xl slot-locked"
       style={{ ['--h1' as string]: h.h1, ['--h2' as string]: h.h2, ['--h3' as string]: h.h3, ['--rot' as string]: `${h.rot}deg` }}
-      aria-label={isQr ? 'Spot QR à découvrir' : 'Spot AR à découvrir'}
+      aria-label={isQr ? t('quest.slot.lockedQr') : t('quest.slot.lockedAr')}
     >
       <div className="absolute inset-0 flex items-center justify-center">
         {isQr ? (
@@ -788,6 +797,7 @@ function ArOverlay({
   onOpenSpot: (spot: TargetRecord) => void;
   onBack: () => void;
 }) {
+  const { t } = useTranslation();
   const count = discovered.size;
   const total = targets.length;
 
@@ -802,7 +812,7 @@ function ArOverlay({
       {/* Top bar */}
       <div className="absolute top-0 left-0 right-0 px-5 z-30 pointer-events-auto" style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 48px)' }}>
         <div className="flex items-center justify-between">
-          <IconButton onClick={onBack} aria-label="Retour">
+          <IconButton onClick={onBack} aria-label={t('common.back')}>
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
           </IconButton>
 
@@ -811,7 +821,7 @@ function ArOverlay({
             <span className="text-[12px] font-medium text-white">{count} / {total}</span>
           </div>
 
-          <IconButton onClick={() => alert('Aide : cadre l\'image cible à 30–80 cm. Éclairage homogène.')} aria-label="Aide">
+          <IconButton onClick={() => alert(t('scan.helpText'))} aria-label={t('scan.help')}>
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg>
           </IconButton>
         </div>
@@ -830,7 +840,7 @@ function ArOverlay({
       {/* Hint */}
       <p className="absolute left-0 right-0 text-center text-white/90 text-[14px] font-medium drop-shadow-[0_1px_8px_rgba(0,0,0,0.7)]"
          style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 32px)' }}>
-        {tracking.label}
+        {tracking.state === 'idle' ? t('scan.ready') : tracking.label}
       </p>
 
       {/* Spot currently tracked in AR → its 2D sheet */}
@@ -838,7 +848,7 @@ function ArOverlay({
         <div className="absolute left-0 right-0 flex justify-center pointer-events-auto" style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 72px)' }}>
           <button onClick={() => onOpenSpot(foundSpot)}
                   className="h-10 px-4 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[13px] text-white font-medium flex items-center gap-2 active:scale-95">
-            Voir la fiche · <span className="max-w-[45vw] truncate">{foundSpot.name}</span>
+            {t('scan.viewSheet')} · <span className="max-w-[45vw] truncate">{foundSpot.name}</span>
             <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 18l6-6-6-6" /></svg>
           </button>
         </div>

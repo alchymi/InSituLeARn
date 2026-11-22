@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pb } from '../lib/pb';
 import type { QuizChoice, QuizQuestion, QuizRecord } from '../types';
 import { Badge, Button, Card, Input, Label, Textarea } from './index';
+import { i18n } from '../i18n';
 
 const rid = () => Math.random().toString(36).slice(2, 8);
 
@@ -41,15 +43,15 @@ function draftOf(q: QuizRecord | null): Draft {
 
 /** Returns an error message, or null when the quiz can be saved. */
 function validate(d: Draft): string | null {
-  if (d.questions.length === 0) return 'Ajoute au moins une question.';
+  if (d.questions.length === 0) return i18n.t('quiz.errors.noQuestion');
   for (const [i, q] of d.questions.entries()) {
-    const n = `Question ${i + 1}`;
-    if (!q.text.trim()) return `${n} : l'énoncé est vide.`;
+    const n = i + 1;
+    if (!q.text.trim()) return i18n.t('quiz.errors.emptyText', { n });
     const filled = q.choices.filter((c) => c.text.trim());
-    if (filled.length < 2) return `${n} : il faut au moins 2 réponses.`;
+    if (filled.length < 2) return i18n.t('quiz.errors.minChoices', { n });
     const correct = filled.filter((c) => c.correct).length;
-    if (correct === 0) return `${n} : coche au moins une bonne réponse.`;
-    if (!q.multiple && correct > 1) return `${n} : une seule bonne réponse, ou active « plusieurs réponses ».`;
+    if (correct === 0) return i18n.t('quiz.errors.noCorrect', { n });
+    if (!q.multiple && correct > 1) return i18n.t('quiz.errors.singleCorrect', { n });
   }
   return null;
 }
@@ -60,6 +62,7 @@ function validate(d: Draft): string | null {
  */
 export function QuizEditor({ questId, targetId }: { questId: string; targetId: string }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const { data: quiz, isLoading } = useQuery({
     queryKey: ['quiz', targetId],
     queryFn: async () => {
@@ -120,14 +123,14 @@ export function QuizEditor({ questId, targetId }: { questId: string; targetId: s
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
-      setError((err as Error).message || 'Échec de l\'enregistrement');
+      setError((err as Error).message || t('common.saveFailed'));
     } finally {
       setSaving(false);
     }
   }
 
   async function remove() {
-    if (!quiz || !confirm('Supprimer ce quiz et tous ses résultats ?')) return;
+    if (!quiz || !confirm(t('quiz.deleteConfirm'))) return;
     await pb.collection('quizzes').delete(quiz.id);
     await queryClient.invalidateQueries({ queryKey: ['quiz', targetId] });
     setOpen(false);
@@ -140,7 +143,7 @@ export function QuizEditor({ questId, targetId }: { questId: string; targetId: s
         className="w-full rounded-2xl border border-dashed border-white/15 px-4 py-5 hover:bg-white/[0.03] hover:border-white/25 transition-colors flex items-center justify-center gap-2.5 text-[13px] text-zinc-300"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-        Ajouter un quiz à ce spot
+        {t('quiz.add')}
       </button>
     );
   }
@@ -149,94 +152,94 @@ export function QuizEditor({ questId, targetId }: { questId: string; targetId: s
     <Card data-testid="quiz-editor">
       <div className="space-y-4">
         <div className="flex items-center gap-3">
-          <Badge color={draft.isActive ? 'emerald' : 'zinc'}>{draft.isActive ? 'quiz actif' : 'quiz désactivé'}</Badge>
-          <Badge color={draft.required ? 'amber' : 'zinc'}>{draft.required ? 'obligatoire' : 'facultatif'}</Badge>
+          <Badge color={draft.isActive ? 'emerald' : 'zinc'}>{draft.isActive ? t('quiz.badgeActive') : t('quiz.badgeInactive')}</Badge>
+          <Badge color={draft.required ? 'amber' : 'zinc'}>{draft.required ? t('quiz.badgeRequired') : t('quiz.badgeOptional')}</Badge>
           <label className="flex items-center gap-1.5 text-[12px] text-zinc-400 cursor-pointer ml-auto">
             <input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} className="accent-blue-500" />
-            Proposé aux apprenants
+            {t('quiz.offered')}
           </label>
         </div>
         <label className="flex items-start gap-2 text-[12px] text-zinc-300 cursor-pointer">
           <input type="checkbox" checked={draft.required} onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
                  className="accent-blue-500 mt-0.5" aria-describedby="quiz-required-help" />
           <span>
-            Obligatoire pour terminer la quête
+            {t('quiz.required')}
             <span id="quiz-required-help" className="block text-[11px] text-zinc-500">
-              Décoché : quiz bonus, l'apprenant peut le passer sans bloquer sa progression.
+              {t('quiz.requiredHelp')}
             </span>
           </span>
         </label>
 
         <div className="grid grid-cols-1 md:grid-cols-[1fr_140px] gap-3">
           <div>
-            <Label htmlFor="quiz-title">Titre du quiz</Label>
-            <Input id="quiz-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Vérifie ce que tu as retenu" />
+            <Label htmlFor="quiz-title">{t('quiz.title')}</Label>
+            <Input id="quiz-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={t('quiz.titlePlaceholder')} />
           </div>
           <div>
-            <Label htmlFor="quiz-pass">Seuil de réussite (%)</Label>
+            <Label htmlFor="quiz-pass">{t('quiz.passPercent')}</Label>
             <Input id="quiz-pass" type="number" min={0} max={100} value={draft.passPercent}
                    onChange={(e) => setDraft({ ...draft, passPercent: parseInt(e.target.value, 10) || 0 })} />
           </div>
         </div>
         <div>
-          <Label htmlFor="quiz-intro">Introduction (optionnelle)</Label>
+          <Label htmlFor="quiz-intro">{t('quiz.intro')}</Label>
           <Textarea id="quiz-intro" rows={2} value={draft.intro} onChange={(e) => setDraft({ ...draft, intro: e.target.value })} />
         </div>
 
         {draft.questions.map((q, i) => (
           <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-3" data-testid="quiz-question">
             <div className="flex items-center gap-3">
-              <span className="text-[12px] font-semibold text-zinc-300">Question {i + 1}</span>
+              <span className="text-[12px] font-semibold text-zinc-300">{t('quiz.questionN', { n: i + 1 })}</span>
               <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer">
                 <input type="checkbox" checked={q.multiple} className="accent-blue-500"
                        onChange={(e) => patchQuestion(q.id, { multiple: e.target.checked })} />
-                Plusieurs réponses possibles
+                {t('quiz.multiple')}
               </label>
               <button type="button" className="ml-auto text-[11px] text-zinc-500 hover:text-red-300"
                       onClick={() => setDraft((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== q.id) }))}>
-                Supprimer
+                {t('common.delete')}
               </button>
             </div>
-            <Textarea aria-label={`Énoncé de la question ${i + 1}`} rows={2} value={q.text}
-                      onChange={(e) => patchQuestion(q.id, { text: e.target.value })} placeholder="Que faut-il faire avant d'ouvrir l'armoire ?" />
+            <Textarea aria-label={t('quiz.questionTextLabel', { n: i + 1 })} rows={2} value={q.text}
+                      onChange={(e) => patchQuestion(q.id, { text: e.target.value })} placeholder={t('quiz.questionPlaceholder')} />
             <div className="space-y-2">
               {q.choices.map((c, j) => (
                 <div key={c.id} className="flex items-center gap-2">
                   <input type={q.multiple ? 'checkbox' : 'radio'} name={`correct-${q.id}`} checked={c.correct}
-                         aria-label={`Réponse ${j + 1} correcte`} className="accent-emerald-500 w-4 h-4"
+                         aria-label={t('quiz.choiceCorrectLabel', { n: j + 1 })} className="accent-emerald-500 w-4 h-4"
                          onChange={(e) => patchChoice(q, c.id, { correct: e.target.checked })} />
-                  <Input aria-label={`Réponse ${j + 1} de la question ${i + 1}`} value={c.text}
-                         onChange={(e) => patchChoice(q, c.id, { text: e.target.value })} placeholder={`Réponse ${j + 1}`} className="!h-9" />
-                  <button type="button" aria-label="Retirer la réponse" className="text-zinc-500 hover:text-red-300 text-[13px] px-1"
+                  <Input aria-label={t('quiz.choiceTextLabel', { choice: j + 1, question: i + 1 })} value={c.text}
+                         onChange={(e) => patchChoice(q, c.id, { text: e.target.value })} placeholder={t('quiz.choicePlaceholder', { n: j + 1 })} className="!h-9" />
+                  <button type="button" aria-label={t('quiz.removeChoice')} className="text-zinc-500 hover:text-red-300 text-[13px] px-1"
                           onClick={() => patchQuestion(q.id, { choices: q.choices.filter((x) => x.id !== c.id) })}>✕</button>
                 </div>
               ))}
               <button type="button" className="text-[12px] text-blue-400 hover:text-blue-300"
                       onClick={() => patchQuestion(q.id, { choices: [...q.choices, { id: rid(), text: '', correct: false }] })}>
-                + Ajouter une réponse
+                {t('quiz.addChoice')}
               </button>
             </div>
-            <Input aria-label={`Explication de la question ${i + 1}`} value={q.explanation ?? ''}
+            <Input aria-label={t('quiz.explanationLabel', { n: i + 1 })} value={q.explanation ?? ''}
                    onChange={(e) => patchQuestion(q.id, { explanation: e.target.value })}
-                   placeholder="Explication affichée après correction (optionnelle)" />
+                   placeholder={t('quiz.explanationPlaceholder')} />
           </div>
         ))}
 
         <button type="button" className="text-[13px] text-blue-400 hover:text-blue-300"
                 onClick={() => setDraft((d) => ({ ...d, questions: [...d.questions, newQuestion()] }))}>
-          + Ajouter une question
+          {t('quiz.addQuestion')}
         </button>
 
         {error && <div className="rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3 py-2 text-[12px] text-red-300" role="alert">{error}</div>}
 
         <div className="flex items-center gap-2 justify-end pt-1">
-          <p className="text-[11px] text-zinc-500 mr-auto">Les bonnes réponses ne sont jamais envoyées aux apprenants : la correction se fait sur le serveur.</p>
+          <p className="text-[11px] text-zinc-500 mr-auto">{t('quiz.serverSideNote')}</p>
           {quiz ? (
-            <Button type="button" variant="danger" onClick={remove}>Supprimer le quiz</Button>
+            <Button type="button" variant="danger" onClick={remove}>{t('quiz.delete')}</Button>
           ) : (
-            <Button type="button" variant="ghost" onClick={() => { setOpen(false); setDraft(draftOf(null)); }}>Annuler</Button>
+            <Button type="button" variant="ghost" onClick={() => { setOpen(false); setDraft(draftOf(null)); }}>{t('common.cancel')}</Button>
           )}
-          <Button type="button" onClick={save} loading={saving}>{saved ? 'Enregistré ✓' : 'Enregistrer le quiz'}</Button>
+          <Button type="button" onClick={save} loading={saving}>{saved ? t('quiz.saved') : t('quiz.save')}</Button>
         </div>
       </div>
     </Card>

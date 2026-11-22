@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { pb, type ExperienceRecord, type TargetRecord } from '../lib/pb';
 import { Spinner } from '../ui';
 
@@ -38,6 +39,7 @@ export function QuestRedirect() {
 
 function Resolver({ resolve }: { resolve: () => Promise<string> }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -53,8 +55,8 @@ function Resolver({ resolve }: { resolve: () => Promise<string> }) {
     <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-base">
       {failed ? (
         <>
-          <p className="text-[16px] font-semibold">QR code inconnu</p>
-          <p className="mt-2 max-w-sm text-[13px] text-zinc-400">Ce spot n'existe pas, ou sa quête n'est pas publiée.</p>
+          <p className="text-[16px] font-semibold">{t('redirect.unknownQr')}</p>
+          <p className="mt-2 max-w-sm text-[13px] text-zinc-400">{t('redirect.unknownQrText')}</p>
         </>
       ) : (
         <Spinner className="w-7 h-7 text-blue-400" />

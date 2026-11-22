@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -10,6 +11,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
  * Loaded lazily (Three.js) — import it through React.lazy.
  */
 export default function GlbViewer({ src, className = '' }: { src: string; className?: string }) {
+  const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -128,12 +130,12 @@ export default function GlbViewer({ src, className = '' }: { src: string; classN
     <div ref={hostRef} className={`relative touch-none select-none ${className}`} data-testid="glb-viewer" data-state={state}>
       {state === 'loading' && (
         <div className="absolute inset-0 flex items-center justify-center text-[12px] text-zinc-400 pointer-events-none">
-          Chargement du modèle 3D…
+          {t('media.loadingModel')}
         </div>
       )}
       {state === 'error' && (
         <div className="absolute inset-0 flex items-center justify-center text-[12px] text-red-300 pointer-events-none">
-          Impossible de charger le modèle.
+          {t('media.modelError')}
         </div>
       )}
     </div>

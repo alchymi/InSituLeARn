@@ -3,6 +3,7 @@
  *
  * ⚠ Duplicated in apprenant/src/lib/media.ts — keep both copies in sync.
  */
+import { i18n } from '../i18n';
 
 /** Only http(s) URLs — a `javascript:` iframe src would run in our origin. */
 export function isHttpUrl(url: string | undefined | null): url is string {
@@ -70,15 +71,16 @@ export function parseVideoUrl(raw: string): VideoSource | null {
 
 export type DocumentKind = 'pdf' | 'text' | 'sheet' | 'slides' | 'image' | 'video' | 'audio' | 'archive' | 'other';
 
-const DOC_KINDS: Array<[DocumentKind, RegExp, string]> = [
-  ['pdf', /^pdf$/, 'PDF'],
-  ['text', /^(docx?|odt|rtf|txt|md|pages)$/, 'Document'],
-  ['sheet', /^(xlsx?|ods|csv|numbers)$/, 'Tableur'],
-  ['slides', /^(pptx?|odp|key)$/, 'Présentation'],
-  ['image', /^(jpe?g|png|gif|webp|svg|heic|tiff?)$/, 'Image'],
-  ['video', /^(mp4|webm|mov|m4v|avi|mkv)$/, 'Vidéo'],
-  ['audio', /^(mp3|m4a|aac|ogg|oga|opus|wav|weba|flac)$/, 'Audio'],
-  ['archive', /^(zip|7z|rar|tar|gz|tgz)$/, 'Archive'],
+/** Labels: locales `docKind.<kind>`. */
+const DOC_KINDS: Array<[Exclude<DocumentKind, 'other'>, RegExp]> = [
+  ['pdf', /^pdf$/],
+  ['text', /^(docx?|odt|rtf|txt|md|pages)$/],
+  ['sheet', /^(xlsx?|ods|csv|numbers)$/],
+  ['slides', /^(pptx?|odp|key)$/],
+  ['image', /^(jpe?g|png|gif|webp|svg|heic|tiff?)$/],
+  ['video', /^(mp4|webm|mov|m4v|avi|mkv)$/],
+  ['audio', /^(mp3|m4a|aac|ogg|oga|opus|wav|weba|flac)$/],
+  ['archive', /^(zip|7z|rar|tar|gz|tgz)$/],
 ];
 
 /**
@@ -99,6 +101,6 @@ export function documentInfo(fileOrUrl: string): { kind: DocumentKind; label: st
   const name = documentName(fileOrUrl);
   const ext = (name.match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? '').toLowerCase();
   const found = DOC_KINDS.find(([, re]) => re.test(ext));
-  if (found) return { kind: found[0], label: found[2], ext: ext.toUpperCase() };
-  return { kind: 'other', label: isHttpUrl(fileOrUrl) && !ext ? 'Lien' : 'Fichier', ext: ext.toUpperCase() };
+  if (found) return { kind: found[0], label: i18n.t(`docKind.${found[0]}` as const), ext: ext.toUpperCase() };
+  return { kind: 'other', label: i18n.t(isHttpUrl(fileOrUrl) && !ext ? 'docKind.link' : 'docKind.file'), ext: ext.toUpperCase() };
 }

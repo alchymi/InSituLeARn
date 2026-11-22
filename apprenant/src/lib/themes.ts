@@ -8,6 +8,7 @@
  *
  * ⚠ Duplicated in editor/src/lib/themes.ts (picker + preview) — keep both copies in sync.
  */
+import { i18n } from '../i18n';
 
 export interface ThemeDef {
   id: string;
@@ -98,6 +99,11 @@ export const THEMES: ThemeDef[] = [
     colors: { bg: '#FFFFFF', surface: '#F9F9F9', elevated: '#E9E9E9', fg: '#000000', fg2: '#111827', muted: '#5D606D', muted2: '#787878', muted3: '#AFAFAF', accent: '#111827' },
   },
 ];
+
+/** Translated name / description of a template (locales `themes.<id>.*`, French text as fallback). */
+export const themeName = (def: ThemeDef): string => i18n.t(`themes.${def.id}.name` as never, { defaultValue: def.name }) as string;
+export const themeDescription = (def: ThemeDef): string =>
+  i18n.t(`themes.${def.id}.description` as never, { defaultValue: def.description }) as string;
 
 export function getTheme(id?: string | null): ThemeDef {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import QRCode from 'qrcode';
 
 const QR_OPTS = { errorCorrectionLevel: 'M' as const, margin: 2 };
@@ -32,6 +33,7 @@ export function QrCode({
   size?: number;
   actions?: boolean;
 }) {
+  const { t } = useTranslation();
   const [svg, setSvg] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -66,7 +68,7 @@ export function QrCode({
         className="rounded-xl bg-white p-2 [&>svg]:w-full [&>svg]:h-full"
         style={{ width: size, height: size }}
         role="img"
-        aria-label={`QR code : ${label}`}
+        aria-label={t('qr.ariaLabel', { label })}
         data-testid="qr-code"
         data-value={value}
         dangerouslySetInnerHTML={{ __html: svg }}
@@ -75,7 +77,7 @@ export function QrCode({
         <div className="flex items-center gap-1.5 flex-wrap justify-center print:hidden">
           <ActionButton onClick={downloadPng}>PNG</ActionButton>
           <ActionButton onClick={downloadSvg} disabled={!svg}>SVG</ActionButton>
-          <ActionButton onClick={copy}>{copied ? 'Copié ✓' : 'Copier le lien'}</ActionButton>
+          <ActionButton onClick={copy}>{copied ? t('qr.copied') : t('common.copyLink')}</ActionButton>
         </div>
       )}
     </div>

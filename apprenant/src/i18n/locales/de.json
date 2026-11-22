@@ -1,0 +1,259 @@
+{
+  "language": {
+    "label": "Sprache"
+  },
+  "common": {
+    "back": "Zurück",
+    "cancel": "Abbrechen",
+    "open": "Öffnen",
+    "close": "Schließen"
+  },
+  "home": {
+    "editorArea": "Editor-Bereich",
+    "badge": "WebAR · ohne Installation",
+    "heroTitle1": "Lernen vor Ort,",
+    "heroTitle2": "verankert in der Realität.",
+    "heroText": "Platziere Zielbilder an einem realen Ort. Bearbeite ihre Inhalte mit wenigen Klicks. Teile einen Link. Alle scannen mit dem Handy — die Lerninhalte erscheinen am Objekt, an der Maschine oder am Schild verankert, in Augmented Reality.",
+    "startCreating": "Jetzt eine Quest erstellen",
+    "editorLinkMissing": "Editor-Link nicht konfiguriert (ADMIN_APP_URL)",
+    "openLink": "Oder öffne einen <code/>-Link, den du von einem Editor bekommen hast.",
+    "steps": {
+      "targets": { "title": "Ziele platzieren", "hint": "Plakat, Maschine, Schild — jedes detailreiche Bild." },
+      "content": { "title": "Inhalte bearbeiten", "hint": "Text, Infokarte, 3D-Modell, Embed, Bild — in 3D positioniert." },
+      "share": { "title": "Link teilen", "hint": "WebAR in Chrome (Android) und Safari (iOS). Keine Installation nötig." }
+    },
+    "featuresTitle": "Was du tun kannst",
+    "featuresIntro": "Eine schlanke Open-Source-Plattform für das Lernen vor Ort (In-situ-Learning). Alles bleibt bei dir — Self-Hosting, kein proprietäres SaaS.",
+    "features": {
+      "quests": { "title": "Quests zum Freischalten", "body": "Jedes Ziel schaltet Inhalte frei. Der Fortschritt bleibt im Browser gespeichert. Bei jeder Entdeckung wird ein Erinnerungsfoto aufgenommen." },
+      "wysiwyg": { "title": "WYSIWYG-Bearbeitung in 3D", "body": "Verschiebe, drehe und skaliere Inhalte auf einer Three.js-Arbeitsfläche. Lernende sehen genau dasselbe, verankert auf deinem Zielbild." },
+      "rich": { "title": "Vielfältige Inhalte", "body": "Text, formatierte Karten (Quill), Bilder, 3D-Modelle (GLB), externe iframe-Embeds — frei wählbar pro Ziel." },
+      "multiEditor": { "title": "Mehrere Editoren", "body": "Freie Registrierung. Jeder Editor verwaltet seine eigenen Quests. Kompatibel mit Authentik, falls du später SSO anbinden willst." },
+      "selfHosted": { "title": "Self-hosted", "body": "PocketBase, Three.js, MindAR. Docker. Keine Bindung an einen Drittanbieter. Deine Daten bleiben bei dir." },
+      "mobile": { "title": "Läuft auf echten Handys", "body": "Bild-Tracking mit MindAR. Keine Installation, keine App zu veröffentlichen — nur ein Link und eine Kamera." }
+    },
+    "footer": "InSitu AR · selbst gehostete WebAR-Lernplattform"
+  },
+  "quest": {
+    "loading": "Quest wird geladen…",
+    "unavailable": "Quest nicht verfügbar",
+    "notFound": "Diese Quest existiert nicht oder ist nicht öffentlich.",
+    "loadError": "Laden fehlgeschlagen",
+    "reset": "Zurücksetzen",
+    "resetConfirm": "Deinen Fortschritt für diese Quest zurücksetzen?",
+    "logoAlt": "Logo",
+    "discovered_one": "entdeckt",
+    "discovered_other": "entdeckt",
+    "completed": "Abgeschlossen",
+    "quizRequired": "Pflicht-Quiz:",
+    "quizBonus": "Bonus-Quiz:",
+    "noSpots": "Diese Quest hat noch keinen Spot.",
+    "scan": "Scannen",
+    "continueScan": "Weiter scannen",
+    "rescan": "Erneut scannen",
+    "slot": {
+      "open": "{{name}} öffnen",
+      "quiz": "Quiz",
+      "bonus": "Bonus",
+      "souvenir": "Foto",
+      "lockedQr": "QR-Spot, noch nicht entdeckt",
+      "lockedAr": "AR-Spot, noch nicht entdeckt"
+    }
+  },
+  "fiche": {
+    "myFiches": "Meine Infoblätter",
+    "collected": "Infoblatt gesammelt",
+    "collectedCount_one": "{{count}} / {{total}} gesammelt",
+    "collectedCount_other": "{{count}} / {{total}} gesammelt",
+    "openCollected": "Gesammeltes Infoblatt {{name}} öffnen",
+    "items_one": "{{count}} Element",
+    "items_other": "{{count}} Elemente",
+    "toDiscover": "Infoblatt noch zu entdecken",
+    "findInMyFiches": "zu finden unter „Meine Infoblätter“",
+    "notCollectedTitle": "Infoblatt noch nicht gesammelt",
+    "notCollectedText": "Entdecke diesen Spot, um es zu bekommen."
+  },
+  "toast": {
+    "newDiscovery": "Neu entdeckt",
+    "questComplete": "Quest abgeschlossen",
+    "questCompleteText": "Bravo, du hast alles geschafft!",
+    "spotNotFound": "Spot nicht gefunden",
+    "spotNotFoundText": "Dieser QR-Code gehört zu keinem aktiven Spot dieser Quest.",
+    "otherQuest": "Andere Quest",
+    "otherQuestSpotText": "Dieser QR-Code gehört zu einer anderen Quest.",
+    "otherQuestText": "Dieser QR-Code öffnet eine andere Quest.",
+    "spotInactive": "Spot inaktiv",
+    "spotInactiveText": "Dieser QR-Code gehört zu keinem aktiven Spot.",
+    "alreadyInQuest": "Du bist schon in dieser Quest",
+    "unknownQr": "QR-Code nicht erkannt",
+    "unknownQrText": "Das ist kein InSitu-QR-Code."
+  },
+  "scan": {
+    "starting": "Kamera wird gestartet…",
+    "ready": "Bereit",
+    "initializing": "Initialisierung…",
+    "aimImage": "Erfasse ein Zielbild",
+    "aimImageOrQr": "Erfasse ein Bild oder einen QR-Code",
+    "aimQr": "Richte die Kamera auf einen QR-Code",
+    "targetFound": "Ziel erkannt",
+    "targetLost": "Ziel verloren",
+    "help": "Hilfe",
+    "helpText": "Hilfe: Erfasse das Zielbild aus 30–80 cm Abstand. Am besten bei gleichmäßiger Beleuchtung.",
+    "viewSheet": "Details ansehen",
+    "cameraStartFailed": "Kamera konnte nicht gestartet werden",
+    "cameraAccessFailed": "Kein Zugriff auf die Kamera"
+  },
+  "camera": {
+    "unsupported": "Kamera in diesem Browser nicht verfügbar (HTTPS erforderlich).",
+    "denied": "Kamerazugriff verweigert — erlaube ihn in den Browser-Einstellungen.",
+    "notFound": "Keine Kamera auf diesem Gerät gefunden.",
+    "busy": "Die Kamera wird von einer anderen App verwendet."
+  },
+  "spot": {
+    "close": "Details schließen",
+    "kindQr": "QR-Spot",
+    "kindAr": "AR-Spot",
+    "empty": "Dieser Spot hat noch keinen Inhalt.",
+    "fullscreen": "Vollbild"
+  },
+  "media": {
+    "content": "Inhalt",
+    "video": "Video",
+    "audio": "Audio",
+    "document": "Dokument",
+    "model3d": "3D-Modell",
+    "interactive": "Interaktiver Inhalt",
+    "openExternal": "Öffnen ↗",
+    "glbHint": "Ziehen zum Drehen · mit zwei Fingern zoomen",
+    "download": "Herunterladen",
+    "downloadName": "{{name}} herunterladen",
+    "loadingModel": "3D-Modell wird geladen…",
+    "modelError": "Modell konnte nicht geladen werden."
+  },
+  "ar": {
+    "emptyCard": "(leere Karte)"
+  },
+  "quiz": {
+    "label": "Quiz",
+    "questionCount_one": "{{count}} Frage",
+    "questionCount_other": "{{count}} Fragen",
+    "required": "Pflicht",
+    "optional": "Optional",
+    "defaultTitle": "Prüfe, was du behalten hast",
+    "best": "Bestes Ergebnis: {{percent}} %",
+    "bestPassed": "Bestes Ergebnis: {{percent}} % · bestanden",
+    "start": "Quiz starten",
+    "retake": "Quiz wiederholen",
+    "progress": "Frage {{current}} / {{total}}",
+    "multiple": "Mehrere Antworten möglich",
+    "previous": "Zurück",
+    "next": "Nächste Frage",
+    "submit": "Antworten abschicken",
+    "grading": "Wird ausgewertet…",
+    "retry": "Erneut versuchen",
+    "percent": "{{percent}} %",
+    "score_one": "{{count}} / {{max}} richtig",
+    "score_other": "{{count}} / {{max}} richtig",
+    "passed": "Quiz bestanden, super!",
+    "notPassed": "Noch nicht: Du brauchst {{percent}} %, um zu bestehen.",
+    "correct": "richtig",
+    "wrong": "falsch",
+    "expected": "Erwartete Antwort: {{answers}}",
+    "restart": "Neu starten",
+    "errors": {
+      "network": "Senden fehlgeschlagen — prüfe deine Verbindung.",
+      "cardRequired": "Ein Lernausweis ist erforderlich.",
+      "notFound": "Quiz nicht gefunden.",
+      "noQuestion": "Dieses Quiz hat keine Fragen."
+    }
+  },
+  "card": {
+    "title": "Lernausweis",
+    "chip": "Mein Ausweis",
+    "scanHint": "Richte die Kamera auf den QR-Code deines Ausweises",
+    "noPersonalData": "keine personenbezogenen Daten erfasst",
+    "fichesIntro": "Beim Entdecken der Spots gesammelt, mit deinem Ausweis gespeichert.",
+    "none": {
+      "title": "Noch kein Ausweis",
+      "text": "Dein Lernausweis wird bei deiner ersten Entdeckung automatisch erstellt. Er speichert deinen Fortschritt und deine Quiz-Ergebnisse — ohne E-Mail und ohne Passwort.",
+      "create": "Ausweis jetzt erstellen"
+    },
+    "have": {
+      "title": "Ich habe schon einen Ausweis",
+      "text": "Setze deinen Fortschritt auf diesem Handy fort.",
+      "scan": "Ausweis scannen",
+      "type": "Code eingeben"
+    },
+    "view": {
+      "header": "Lernausweis · InSitu",
+      "code": "Code",
+      "qrLabel": "QR-Code des Ausweises",
+      "hint": "Scanne diesen QR-Code, um deinen Fortschritt auf einem anderen Gerät fortzusetzen. Behalte ihn für dich: Er gibt Zugriff auf deine Ergebnisse."
+    },
+    "actions": {
+      "saveImage": "Ausweis speichern (Bild)",
+      "shareTitle": "Mein InSitu-Lernausweis",
+      "fileName": "insitu-lernausweis-{{code}}.png",
+      "displayName": "Angezeigter Name",
+      "ok": "OK",
+      "nameSaved": "Name gespeichert.",
+      "key": "Ausweis-Schlüssel:",
+      "show": "anzeigen",
+      "keyHint": "Mit Code und Schlüssel kannst du den Ausweis von Hand eingeben.",
+      "forget": "Auf diesem Gerät vergessen",
+      "forgetConfirm": "Ausweis auf diesem Gerät vergessen? Mit seinem QR-Code kannst du ihn wiederherstellen.",
+      "delete": "Ausweis löschen",
+      "deleteConfirm": "Ausweis, Fortschritt und Ergebnisse endgültig löschen?"
+    },
+    "incoming": {
+      "title": "Ausweis <mono>{{code}}</mono> verwenden?",
+      "same": "Das ist bereits der Ausweis dieses Geräts.",
+      "replace": "Der aktuelle Ausweis ({{code}}) wird auf diesem Gerät vergessen — bewahre seinen QR-Code auf, wenn du ihn wieder verwenden willst.",
+      "restore": "Dein Fortschritt und deine Ergebnisse zu diesem Ausweis werden auf dieses Gerät übernommen.",
+      "use": "Verwenden"
+    },
+    "type": {
+      "code": "Code (8 Zeichen)",
+      "key": "Schlüssel (16 Zeichen)",
+      "submit": "Bestätigen"
+    },
+    "png": {
+      "header": "LERNAUSWEIS · INSITU",
+      "code": "CODE",
+      "hint": "Scanne den QR-Code, um deinen Fortschritt fortzusetzen.",
+      "key": "Schlüssel: {{key}}"
+    },
+    "errors": {
+      "wrongCredentials": "Code oder Schlüssel falsch (oder Ausweis gelöscht).",
+      "failed": "Fehlgeschlagen",
+      "createFailed": "Erstellen fehlgeschlagen",
+      "cannotCreate": "Lernausweis konnte nicht erstellt werden",
+      "cameraUnavailable": "Kamera nicht verfügbar."
+    }
+  },
+  "redirect": {
+    "unknownQr": "Unbekannter QR-Code",
+    "unknownQrText": "Dieser Spot existiert nicht oder seine Quest ist nicht veröffentlicht."
+  },
+  "docKind": {
+    "pdf": "PDF",
+    "text": "Dokument",
+    "sheet": "Tabelle",
+    "slides": "Präsentation",
+    "image": "Bild",
+    "video": "Video",
+    "audio": "Audio",
+    "archive": "Archiv",
+    "link": "Link",
+    "file": "Datei"
+  },
+  "themes": {
+    "nuit": { "name": "Nacht", "description": "Dunkel und schlicht — das ursprüngliche Design." },
+    "clair": { "name": "Hell institutionell", "description": "Heller Hintergrund, bei Tageslicht gut lesbar." },
+    "atelier": { "name": "Werkstatt", "description": "Graphit und Sicherheitsgelb — Industrie, Wartung." },
+    "foret": { "name": "Wald", "description": "Tiefe Grüntöne — Natur, Umwelt, Kulturerbe." },
+    "ocean": { "name": "Ozean", "description": "Tiefes Blaugrün — Wissenschaft, Museen." },
+    "ludique": { "name": "Verspielt", "description": "Violett und runde Schrift — junges Publikum." },
+    "list": { "name": "LIST", "description": "Weiß und Tinte, Überschriften in Bebas Neue — LIST-Design." }
+  }
+}

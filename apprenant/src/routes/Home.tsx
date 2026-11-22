@@ -1,6 +1,9 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { getConfig } from '../lib/config';
+import { LanguageSelect } from '../ui/LanguageSelect';
 
 export default function Home() {
+  const { t } = useTranslation();
   const adminUrl = getConfig('ADMIN_APP_URL', '');
 
   return (
@@ -13,14 +16,17 @@ export default function Home() {
             <Logo size={28} />
             <span className="font-semibold text-[14px]">InSitu AR</span>
           </div>
-          {adminUrl && (
-            <a
-              href={adminUrl}
-              className="text-[12px] text-zinc-400 hover:text-zinc-100 transition-colors"
-            >
-              Espace éditeur →
-            </a>
-          )}
+          <div className="flex items-center gap-4">
+            <LanguageSelect />
+            {adminUrl && (
+              <a
+                href={adminUrl}
+                className="text-[12px] text-zinc-400 hover:text-zinc-100 transition-colors"
+              >
+                {t('home.editorArea')} →
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
@@ -29,16 +35,14 @@ export default function Home() {
         <div className="max-w-3xl">
           <span className="inline-flex items-center gap-2 h-7 px-3 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-medium text-zinc-300 uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            WebAR · sans installation
+            {t('home.badge')}
           </span>
           <h1 className="heading-tighter mt-6 text-5xl md:text-6xl font-semibold leading-[1.05]">
-            La formation en situation,<br />
-            <span className="text-zinc-400">posée dans le réel.</span>
+            {t('home.heroTitle1')}<br />
+            <span className="text-zinc-400">{t('home.heroTitle2')}</span>
           </h1>
           <p className="mt-6 text-zinc-400 leading-relaxed text-[16px] max-w-xl">
-            Pose des images cibles dans un lieu physique. Édite leur contenu en quelques clics.
-            Partage un lien. N'importe qui scanne avec son téléphone — la pédagogie apparaît
-            ancrée à l'objet, à la machine ou au panneau, en réalité augmentée.
+            {t('home.heroText')}
           </p>
           <div className="mt-9 flex items-center gap-3 flex-wrap">
             {adminUrl ? (
@@ -46,14 +50,16 @@ export default function Home() {
                 href={adminUrl}
                 className="inline-flex items-center gap-2 h-12 px-6 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white font-medium text-[14px] shadow-cta transition-colors"
               >
-                Commencer à créer une quête
+                {t('home.startCreating')}
                 <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14" /><path d="M12 5l7 7-7 7" /></svg>
               </a>
             ) : (
-              <span className="text-[12px] text-zinc-500 italic">Lien éditeur non configuré (ADMIN_APP_URL)</span>
+              <span className="text-[12px] text-zinc-500 italic">{t('home.editorLinkMissing')}</span>
             )}
             <span className="text-[12px] text-zinc-500">
-              Ou ouvre un lien <code className="font-mono text-zinc-300 bg-white/[0.04] px-1.5 py-0.5 rounded border border-white/10">/e/&lt;slug&gt;</code> reçu d'un éditeur.
+              <Trans i18nKey="home.openLink" components={{
+                code: <code className="font-mono text-zinc-300 bg-white/[0.04] px-1.5 py-0.5 rounded border border-white/10">/e/&lt;slug&gt;</code>,
+              }} />
             </span>
           </div>
         </div>
@@ -61,8 +67,8 @@ export default function Home() {
         {/* Mock preview */}
         <div className="mt-20 grid grid-cols-1 md:grid-cols-3 gap-3">
           <PreviewCard
-            title="Place les cibles"
-            hint="Affiche, machine, panneau — n'importe quelle image détaillée."
+            title={t('home.steps.targets.title')}
+            hint={t('home.steps.targets.hint')}
             tone="blue"
             icon={
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -73,8 +79,8 @@ export default function Home() {
             }
           />
           <PreviewCard
-            title="Édite le contenu"
-            hint="Texte, carte info riche, modèle 3D, embed, image — positionné en 3D."
+            title={t('home.steps.content.title')}
+            hint={t('home.steps.content.hint')}
             tone="emerald"
             icon={
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -84,8 +90,8 @@ export default function Home() {
             }
           />
           <PreviewCard
-            title="Partage le lien"
-            hint="WebAR sur Android Chrome et iOS Safari. Aucune installation requise."
+            title={t('home.steps.share.title')}
+            hint={t('home.steps.share.hint')}
             tone="violet"
             icon={
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -102,46 +108,27 @@ export default function Home() {
 
       {/* Features */}
       <section className="max-w-[1100px] mx-auto px-6 py-20 border-t border-white/[0.06]">
-        <h2 className="heading-tight text-3xl font-semibold">Ce que tu peux faire</h2>
+        <h2 className="heading-tight text-3xl font-semibold">{t('home.featuresTitle')}</h2>
         <p className="mt-3 text-zinc-400 text-[15px] max-w-xl">
-          Une plateforme légère, open source, pensée pour l'in situ learning.
-          Tout reste chez toi — self-hosting, pas de SaaS propriétaire.
+          {t('home.featuresIntro')}
         </p>
 
         <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          <FeatureCard
-            title="Quêtes à débloquer"
-            body="Chaque cible débloque du contenu. La progression se conserve dans le navigateur. Une photo souvenir est capturée à chaque découverte."
-          />
-          <FeatureCard
-            title="Édition WYSIWYG en 3D"
-            body="Glisse, tourne, redimensionne les contenus sur un canvas Three.js. L'apprenant verra exactement la même chose, ancré sur ton image cible."
-          />
-          <FeatureCard
-            title="Contenus riches"
-            body="Texte, cartes mises en forme (Quill), images, modèles 3D GLB, embeds iframe externes — au choix par target."
-          />
-          <FeatureCard
-            title="Multi-éditeur"
-            body="Inscription libre. Chaque éditeur gère ses propres quêtes. Compatible Authentik si tu veux brancher du SSO plus tard."
-          />
-          <FeatureCard
-            title="Self-hosted"
-            body="PocketBase, Three.js, MindAR. Docker. Aucun lock-in sur un service tiers. Tes données restent à demeure."
-          />
-          <FeatureCard
-            title="Compatible mobile réel"
-            body="Tracking image MindAR. Aucune installation, aucune app à publier — juste un lien et une caméra."
-          />
+          <FeatureCard title={t('home.features.quests.title')} body={t('home.features.quests.body')} />
+          <FeatureCard title={t('home.features.wysiwyg.title')} body={t('home.features.wysiwyg.body')} />
+          <FeatureCard title={t('home.features.rich.title')} body={t('home.features.rich.body')} />
+          <FeatureCard title={t('home.features.multiEditor.title')} body={t('home.features.multiEditor.body')} />
+          <FeatureCard title={t('home.features.selfHosted.title')} body={t('home.features.selfHosted.body')} />
+          <FeatureCard title={t('home.features.mobile.title')} body={t('home.features.mobile.body')} />
         </div>
       </section>
 
       {/* Footer */}
       <footer className="border-t border-white/[0.06]">
         <div className="max-w-[1100px] mx-auto px-6 py-8 flex items-center justify-between flex-wrap gap-3 text-[12px] text-zinc-500">
-          <span>InSitu AR · plateforme WebAR pédagogique self-hosted</span>
+          <span>{t('home.footer')}</span>
           {adminUrl && (
-            <a href={adminUrl} className="hover:text-zinc-300">Espace éditeur</a>
+            <a href={adminUrl} className="hover:text-zinc-300">{t('home.editorArea')}</a>
           )}
         </div>
       </footer>

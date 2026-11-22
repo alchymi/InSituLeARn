@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pb, pbFileUrl } from '../lib/pb';
@@ -9,11 +10,13 @@ import { QrCode } from '../ui/QrCode';
 import { AppearanceCard } from '../ui/AppearanceCard';
 import type { ExperienceRecord, ExperienceStatus, TargetRecord } from '../types';
 import { Badge, Button, Card, EmptyState, Input, Label, Select, Spinner } from '../ui';
+import { statusLabel } from '../lib/status';
 
 export default function ExperiencePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const { data: quest, isLoading: qLoading, error: qError } = useQuery({
     queryKey: ['experience', id],
@@ -46,32 +49,32 @@ export default function ExperiencePage() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const publishMutation = useMutation({
     mutationFn: async () => {
-      if ((targets ?? []).length === 0) throw new Error('Ajoute au moins un spot avant de publier');
+      if ((targets ?? []).length === 0) throw new Error(t('experience.errors.noSpot'));
       const list = arSpots(targets);
       const form = new FormData();
 
       if (list.length > 0) {
-        setPublishProgress({ label: 'Téléchargement des images cibles…', pct: 5 });
+        setPublishProgress({ label: t('experience.publish.downloadingTargets'), pct: 5 });
         const images: HTMLImageElement[] = [];
         for (let i = 0; i < list.length; i++) {
-          const t = list[i];
-          images.push(await fetchImage(pbFileUrl(t, t.sourceImage!)));
-          setPublishProgress({ label: 'Téléchargement…', pct: 5 + ((i + 1) / list.length) * 15 });
+          const spot = list[i];
+          images.push(await fetchImage(pbFileUrl(spot, spot.sourceImage!)));
+          setPublishProgress({ label: t('experience.publish.downloading'), pct: 5 + ((i + 1) / list.length) * 15 });
         }
 
-        setPublishProgress({ label: `Compilation MindAR · ${list.length} image${list.length > 1 ? 's' : ''}…`, pct: 22 });
+        setPublishProgress({ label: t('experience.publish.compilingCount', { count: list.length }), pct: 22 });
         const merged = await compileMergedMindTargets(images, (p) => {
           // Compilation goes from ~22 to ~92
-          setPublishProgress({ label: 'Compilation MindAR…', pct: 22 + (p / 100) * 70 });
+          setPublishProgress({ label: t('experience.publish.compiling'), pct: 22 + (p / 100) * 70 });
         });
         form.append('compiledTargets', merged, 'experience.mind');
       } else {
         form.append('compiledTargets', ''); // QR-only quest: no AR image to track
       }
       // Anchor index -> spot id: the learner app relies on this exact order.
-      form.append('compiledTargetIds', JSON.stringify(list.map((t) => t.id)));
+      form.append('compiledTargetIds', JSON.stringify(list.map((s) => s.id)));
 
-      setPublishProgress({ label: 'Publication…', pct: 95 });
+      setPublishProgress({ label: t('experience.publish.publishing'), pct: 95 });
       form.append('status', 'published');
       form.append('isPublic', 'true');
       form.append('publishedAt', new Date().toISOString());
@@ -85,7 +88,7 @@ export default function ExperiencePage() {
     },
     onError: (err) => {
       setPublishProgress(null);
-      setPublishError((err as Error)?.message || 'Échec de la publication');
+      setPublishError((err as Error)?.message || t('experience.errors.publishFailed'));
     },
   });
 
@@ -100,7 +103,7 @@ export default function ExperiencePage() {
   if (qLoading) {
     return (
       <div className="p-8 flex items-center gap-2 text-zinc-500 text-[13px]">
-        <Spinner className="w-4 h-4" /> Chargement…
+        <Spinner className="w-4 h-4" /> {t('common.loading')}
       </div>
     );
   }
@@ -108,9 +111,9 @@ export default function ExperiencePage() {
     return (
       <div className="p-8">
         <div className="rounded-lg border border-red-500/30 bg-red-500/[0.06] p-4 text-[13px] text-red-300">
-          Quête introuvable.
+          {t('experience.notFound')}
         </div>
-        <Link to="/" className="mt-4 inline-block text-blue-400 text-[13px]">← Mes quêtes</Link>
+        <Link to="/" className="mt-4 inline-block text-blue-400 text-[13px]">← {t('common.myQuests')}</Link>
       </div>
     );
   }
@@ -120,12 +123,12 @@ export default function ExperiencePage() {
   const publicUrl = `${publicAppUrl}/e/${quest.slug}`;
   // AR spots changed since publication (added, removed, (de)activated, reordered): the
   // compiled .mind no longer matches, the editor must republish.
-  const expectedIds = arSpots(targets).map((t) => t.id);
+  const expectedIds = arSpots(targets).map((s) => s.id);
   const publishedIds = Array.isArray(quest.compiledTargetIds) ? quest.compiledTargetIds : null;
   const arStale = isPublished && !publishMutation.isPending && (
     publishedIds === null ? expectedIds.length > 0 : JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)
   );
-  const qrSpots = (targets ?? []).filter((t) => spotKind(t) === 'qr');
+  const qrSpots = (targets ?? []).filter((s) => spotKind(s) === 'qr');
   const statusColor = quest.status === 'published' ? 'emerald' : quest.status === 'archived' ? 'zinc' : 'amber';
 
   function togglePublish() {
@@ -144,28 +147,28 @@ export default function ExperiencePage() {
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M15 18l-6-6 6-6" />
           </svg>
-          Mes quêtes
+          {t('common.myQuests')}
         </Link>
         <div className="h-4 w-px bg-white/10" />
         <h1 className="text-[14px] font-semibold heading-tight truncate">{quest.title}</h1>
         <Badge color={statusColor}>
           <span className="w-1 h-1 rounded-full bg-current" />
-          {quest.status}
+          {statusLabel(quest.status)}
         </Badge>
 
         <div className="ml-auto flex items-center gap-2">
           <Link to={`/quests/${quest.id}/results`}
                 className="h-9 px-3 rounded-lg bg-white/[0.04] border border-white/10 text-[12px] text-zinc-200 hover:bg-white/[0.08] flex items-center">
-            Résultats
+            {t('experience.results')}
           </Link>
           {isPublished && (
             <button
               onClick={() => navigator.clipboard?.writeText(publicUrl)}
               className="h-9 px-3 rounded-lg bg-white/[0.04] border border-white/10 text-[12px] text-zinc-200 hover:bg-white/[0.08] flex items-center gap-1.5"
-              title="Copier le lien public"
+              title={t('experience.copyLinkTitle')}
             >
               <CopyIcon />
-              Copier le lien
+              {t('common.copyLink')}
             </button>
           )}
           <Button
@@ -175,7 +178,7 @@ export default function ExperiencePage() {
             disabled={!isPublished && (targets?.length ?? 0) === 0}
             data-testid="publish-toggle"
           >
-            {isPublished ? 'Dépublier' : 'Publier'}
+            {isPublished ? t('experience.unpublish') : t('experience.publishAction')}
           </Button>
         </div>
       </div>
@@ -183,9 +186,9 @@ export default function ExperiencePage() {
       {arStale && !publishProgress && (
         <div className="border-b border-amber-500/20 px-8 py-3 bg-amber-500/[0.06] flex items-center gap-4" data-testid="ar-stale">
           <p className="text-[12px] text-amber-200 flex-1">
-            Les spots AR ont changé depuis la publication : republie pour que les apprenants voient la bonne version.
+            {t('experience.arStale')}
           </p>
-          <Button size="sm" onClick={() => publishMutation.mutate()} loading={publishMutation.isPending}>Republier</Button>
+          <Button size="sm" onClick={() => publishMutation.mutate()} loading={publishMutation.isPending}>{t('experience.republish')}</Button>
         </div>
       )}
 
@@ -213,7 +216,7 @@ export default function ExperiencePage() {
         <Card>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="quest-title">Titre</Label>
+              <Label htmlFor="quest-title">{t('common.title')}</Label>
               <Input
                 id="quest-title"
                 defaultValue={quest.title}
@@ -221,7 +224,7 @@ export default function ExperiencePage() {
               />
             </div>
             <div>
-              <Label htmlFor="quest-slug">Slug · URL publique</Label>
+              <Label htmlFor="quest-slug">{t('experience.slugLabel')}</Label>
               <div className="flex items-center gap-2">
                 <Input
                   id="quest-slug"
@@ -235,22 +238,22 @@ export default function ExperiencePage() {
               )}
             </div>
             <div>
-              <Label htmlFor="quest-mode">Mode parcours</Label>
+              <Label htmlFor="quest-mode">{t('experience.modeLabel')}</Label>
               <Select
                 id="quest-mode"
                 defaultValue={quest.navigationMode}
                 onChange={(e) => updateQuest.mutate({ navigationMode: e.target.value as ExperienceRecord['navigationMode'] })}
               >
-                <option value="free">Libre — scan dans n'importe quel ordre</option>
-                <option value="sequential">Séquentiel — ordre imposé</option>
+                <option value="free">{t('experience.modeFree')}</option>
+                <option value="sequential">{t('experience.modeSequential')}</option>
               </Select>
             </div>
             <div>
-              <Label htmlFor="quest-description">Description</Label>
+              <Label htmlFor="quest-description">{t('common.description')}</Label>
               <Input
                 id="quest-description"
                 defaultValue={quest.description || ''}
-                placeholder="Décris brièvement la quête"
+                placeholder={t('experience.descriptionPlaceholder')}
                 onBlur={(e) => { if (e.target.value !== (quest.description || '')) updateQuest.mutate({ description: e.target.value }); }}
               />
             </div>
@@ -262,20 +265,19 @@ export default function ExperiencePage() {
           <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
             <QrCode value={questUrl(publicAppUrl, quest.id)} label={`quete-${quest.slug}`} size={150} />
             <div className="flex-1 space-y-2">
-              <h2 className="text-[15px] font-semibold heading-tight">Partager la quête</h2>
+              <h2 className="text-[15px] font-semibold heading-tight">{t('experience.shareTitle')}</h2>
               <p className="text-[12px] text-zinc-400 leading-relaxed">
-                Ce QR code ouvre la quête sur le téléphone de l'apprenant, sans installation.
-                Il reste valable même si tu changes le slug.
-                {!isPublished && <span className="text-amber-300"> La quête doit être publiée pour être accessible.</span>}
+                {t('experience.shareHint')}
+                {!isPublished && <span className="text-amber-300"> {t('experience.shareNotPublished')}</span>}
               </p>
               <p className="text-[12px] text-zinc-400 leading-relaxed">
                 {qrSpots.length > 0
-                  ? `${qrSpots.length} spot${qrSpots.length > 1 ? 's' : ''} QR à imprimer et placer sur le terrain.`
-                  : 'Ajoute des spots QR pour les parcours sans image AR.'}
+                  ? t('experience.qrSpotsCount', { count: qrSpots.length })
+                  : t('experience.qrSpotsNone')}
               </p>
               <Link to={`/quests/${quest.id}/print`}
                     className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.04] border border-white/10 text-[12px] text-zinc-200 hover:bg-white/[0.08]">
-                <PrintIcon /> Imprimer les QR codes
+                <PrintIcon /> {t('experience.printQr')}
               </Link>
             </div>
           </div>
@@ -287,7 +289,7 @@ export default function ExperiencePage() {
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[18px] font-semibold heading-tight">Spots</h2>
+              <h2 className="text-[18px] font-semibold heading-tight">{t('experience.spots')}</h2>
               <span className="text-[12px] text-zinc-500">{targets?.length ?? 0}</span>
             </div>
           </div>
@@ -296,23 +298,23 @@ export default function ExperiencePage() {
 
           {tLoading && (
             <div className="mt-4 flex items-center gap-2 text-zinc-500 text-[13px]">
-              <Spinner className="w-4 h-4" /> Chargement…
+              <Spinner className="w-4 h-4" /> {t('common.loading')}
             </div>
           )}
 
           {targets && targets.length === 0 && (
             <div className="mt-4">
               <EmptyState
-                title="Pas encore de spot"
-                hint="Un spot se débloque en scannant une image (AR) ou un QR code imprimé."
+                title={t('experience.emptyTitle')}
+                hint={t('experience.emptyHint')}
               />
             </div>
           )}
 
           {targets && targets.length > 0 && (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {targets.map((t) => (
-                <TargetCard key={t.id} target={t} questId={quest.id} publicAppUrl={publicAppUrl} />
+              {targets.map((spot) => (
+                <TargetCard key={spot.id} target={spot} questId={quest.id} publicAppUrl={publicAppUrl} />
               ))}
             </div>
           )}
@@ -322,17 +324,17 @@ export default function ExperiencePage() {
         <Card className="border-red-500/20 bg-red-500/[0.03]">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-[13px] font-semibold text-zinc-200">Supprimer cette quête</p>
-              <p className="text-[12px] text-zinc-500 mt-0.5">Les cibles et contenus liés seront aussi supprimés.</p>
+              <p className="text-[13px] font-semibold text-zinc-200">{t('experience.deleteTitle')}</p>
+              <p className="text-[12px] text-zinc-500 mt-0.5">{t('experience.deleteHint')}</p>
             </div>
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm(`Supprimer "${quest.title}" ? Cette action est irréversible.`)) deleteQuest.mutate();
+                if (confirm(t('experience.deleteConfirm', { title: quest.title }))) deleteQuest.mutate();
               }}
               loading={deleteQuest.isPending}
             >
-              Supprimer
+              {t('common.delete')}
             </Button>
           </div>
         </Card>
@@ -342,6 +344,7 @@ export default function ExperiencePage() {
 }
 
 function TargetCard({ target, questId, publicAppUrl }: { target: TargetRecord; questId: string; publicAppUrl: string }) {
+  const { t } = useTranslation();
   const isQr = spotKind(target) === 'qr';
   const thumb = target.sourceImage ? pbFileUrl(target, target.sourceImage, { thumb: '200x200' }) : '';
   return (
@@ -361,13 +364,13 @@ function TargetCard({ target, questId, publicAppUrl }: { target: TargetRecord; q
         </div>
         <div className="absolute top-2 right-2">
           <Badge color={target.isActive ? 'emerald' : 'zinc'}>
-            {target.isActive ? 'active' : 'inactive'}
+            {target.isActive ? t('spotState.active') : t('spotState.inactive')}
           </Badge>
         </div>
       </div>
       <div className="p-3">
         <p className="text-[13px] font-medium truncate">{target.name}</p>
-        <p className="text-[11px] text-zinc-500 mt-0.5">ordre #{target.order ?? 0}</p>
+        <p className="text-[11px] text-zinc-500 mt-0.5">{t('experience.spotOrder', { order: target.order ?? 0 })}</p>
       </div>
     </Link>
   );
@@ -375,6 +378,7 @@ function TargetCard({ target, questId, publicAppUrl }: { target: TargetRecord; q
 
 function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: number }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<'image' | 'qr'>('image');
   const [name, setName] = useState('');
@@ -397,7 +401,7 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
 
   async function acceptFile(f: File) {
     if (!f.type.startsWith('image/')) {
-      setError('Le fichier doit être une image (PNG, JPG, WebP).');
+      setError(t('experience.addSpot.notAnImage'));
       return;
     }
     setError(null);
@@ -416,7 +420,7 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
     e.preventDefault();
     if (!name || (kind === 'image' && !file)) return;
     setError(null);
-    setProgress({ label: 'Envoi vers PocketBase…', pct: 60 });
+    setProgress({ label: t('experience.addSpot.uploading'), pct: 60 });
 
     try {
       // The .mind is compiled once for the whole quest at publish time (all AR images merged).
@@ -435,7 +439,7 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
       queryClient.invalidateQueries({ queryKey: ['targets', questId] });
     } catch (err) {
       setProgress(null);
-      setError((err as Error)?.message || 'Échec de l\'envoi');
+      setError((err as Error)?.message || t('experience.addSpot.uploadFailed'));
     }
   }
 
@@ -448,7 +452,7 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M12 5v14M5 12h14" />
         </svg>
-        Ajouter un spot
+        {t('experience.addSpot.open')}
       </button>
     );
   }
@@ -456,8 +460,8 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
   return (
     <Card>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex gap-1 bg-white/[0.04] border border-white/[0.08] rounded-lg p-0.5 w-fit" role="radiogroup" aria-label="Type de spot">
-          {([['image', 'Image AR'], ['qr', 'QR code']] as const).map(([k, label]) => (
+        <div className="flex gap-1 bg-white/[0.04] border border-white/[0.08] rounded-lg p-0.5 w-fit" role="radiogroup" aria-label={t('experience.addSpot.kindLabel')}>
+          {([['image', t('experience.addSpot.kindImage')], ['qr', t('experience.addSpot.kindQr')]] as const).map(([k, label]) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
                     className={`h-8 px-3 rounded-md text-[12px] font-medium transition-colors ${kind === k ? 'bg-white/[0.10] text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}>
               {label}
@@ -468,12 +472,11 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
         {kind === 'qr' ? (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="targetName">Nom du spot</Label>
-              <Input id="targetName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Atelier — poste de soudure" required />
+              <Label htmlFor="targetName">{t('experience.addSpot.spotName')}</Label>
+              <Input id="targetName" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('experience.addSpot.spotNamePlaceholder')} required />
             </div>
             <p className="text-[12px] text-zinc-500 leading-relaxed">
-              Un QR code unique est généré pour ce spot : imprime-le et place-le sur le terrain. L'apprenant le scanne
-              dans l'app (ou avec l'appareil photo de son téléphone) pour débloquer les contenus, affichés en fiche.
+              {t('experience.addSpot.qrHint')}
             </p>
           </div>
         ) : (
@@ -511,7 +514,7 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
               ) : (
                 <div className="text-center px-4 pointer-events-none">
                   <div className="w-10 h-10 rounded-full bg-white/[0.04] border border-white/10 mx-auto flex items-center justify-center mb-2">↑</div>
-                  <p className="text-[12px] font-medium">Glisse ou clique</p>
+                  <p className="text-[12px] font-medium">{t('experience.addSpot.dropzone')}</p>
                   <p className="text-[10px] text-zinc-500 mt-1">PNG · JPG · WebP</p>
                 </div>
               )}
@@ -520,18 +523,17 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
 
           <div className="space-y-3">
             <div>
-              <Label htmlFor="targetName">Nom de la cible</Label>
+              <Label htmlFor="targetName">{t('experience.addSpot.targetName')}</Label>
               <Input
                 id="targetName"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Armoire électrique"
+                placeholder={t('experience.addSpot.targetNamePlaceholder')}
                 required
               />
             </div>
             <p className="text-[12px] text-zinc-500 leading-relaxed">
-              Toutes les images AR de la quête sont compilées ensemble en <code className="font-mono text-[11px] bg-[#0E0E11] px-1 py-0.5 rounded border border-white/10">.mind</code> dans ton navigateur, au moment de la publication.
-              Privilégie une image très détaillée (poster, photo riche en textures) — les aplats lisses se trackent mal.
+              <Trans i18nKey="experience.addSpot.imageHint" components={{ code: <code className="font-mono text-[11px] bg-[#0E0E11] px-1 py-0.5 rounded border border-white/10" /> }} />
             </p>
           </div>
         </div>
@@ -554,8 +556,8 @@ function AddTargetForm({ questId, nextOrder }: { questId: string; nextOrder: num
         )}
 
         <div className="flex items-center gap-2 justify-end">
-          <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>Annuler</Button>
-          <Button type="submit" loading={!!progress} disabled={!name || (kind === 'image' && !file)}>Ajouter le spot</Button>
+          <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>{t('common.cancel')}</Button>
+          <Button type="submit" loading={!!progress} disabled={!name || (kind === 'image' && !file)}>{t('experience.addSpot.submit')}</Button>
         </div>
       </form>
     </Card>

@@ -1,0 +1,259 @@
+{
+  "language": {
+    "label": "Language"
+  },
+  "common": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "open": "Open",
+    "close": "Close"
+  },
+  "home": {
+    "editorArea": "Editor area",
+    "badge": "WebAR · no install",
+    "heroTitle1": "On-the-job training,",
+    "heroTitle2": "anchored in the real world.",
+    "heroText": "Place target images in a physical location. Edit their content in a few clicks. Share a link. Anyone scans with their phone — the learning content appears anchored to the object, the machine or the sign, in augmented reality.",
+    "startCreating": "Start creating a quest",
+    "editorLinkMissing": "Editor link not configured (ADMIN_APP_URL)",
+    "openLink": "Or open a <code/> link you received from an editor.",
+    "steps": {
+      "targets": { "title": "Place the targets", "hint": "Poster, machine, sign — any detailed image." },
+      "content": { "title": "Edit the content", "hint": "Text, rich info card, 3D model, embed, image — positioned in 3D." },
+      "share": { "title": "Share the link", "hint": "WebAR on Android Chrome and iOS Safari. No installation required." }
+    },
+    "featuresTitle": "What you can do",
+    "featuresIntro": "A lightweight, open-source platform designed for in-situ learning. Everything stays with you — self-hosting, no proprietary SaaS.",
+    "features": {
+      "quests": { "title": "Quests to unlock", "body": "Each target unlocks content. Progress is kept in the browser. A souvenir photo is captured with every discovery." },
+      "wysiwyg": { "title": "WYSIWYG 3D editing", "body": "Drag, rotate and resize content on a Three.js canvas. Learners see exactly the same thing, anchored to your target image." },
+      "rich": { "title": "Rich content", "body": "Text, formatted cards (Quill), images, GLB 3D models, external iframe embeds — your choice for each target." },
+      "multiEditor": { "title": "Multi-editor", "body": "Open sign-up. Each editor manages their own quests. Works with Authentik if you want to plug in SSO later." },
+      "selfHosted": { "title": "Self-hosted", "body": "PocketBase, Three.js, MindAR. Docker. No lock-in to a third-party service. Your data stays in-house." },
+      "mobile": { "title": "Works on real phones", "body": "MindAR image tracking. No installation, no app to publish — just a link and a camera." }
+    },
+    "footer": "InSitu AR · self-hosted educational WebAR platform"
+  },
+  "quest": {
+    "loading": "Loading quest…",
+    "unavailable": "Quest unavailable",
+    "notFound": "This quest doesn't exist or isn't public.",
+    "loadError": "Loading failed",
+    "reset": "Reset",
+    "resetConfirm": "Reset your progress for this quest?",
+    "logoAlt": "Logo",
+    "discovered_one": "discovered",
+    "discovered_other": "discovered",
+    "completed": "Completed",
+    "quizRequired": "Required quizzes:",
+    "quizBonus": "Bonus quizzes:",
+    "noSpots": "This quest has no spots yet.",
+    "scan": "Scan",
+    "continueScan": "Continue scanning",
+    "rescan": "Scan again",
+    "slot": {
+      "open": "Open {{name}}",
+      "quiz": "quiz",
+      "bonus": "bonus",
+      "souvenir": "photo",
+      "lockedQr": "QR spot to discover",
+      "lockedAr": "AR spot to discover"
+    }
+  },
+  "fiche": {
+    "myFiches": "My info sheets",
+    "collected": "Info sheet collected",
+    "collectedCount_one": "{{count}} / {{total}} collected",
+    "collectedCount_other": "{{count}} / {{total}} collected",
+    "openCollected": "Open collected info sheet {{name}}",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "toDiscover": "Info sheet to discover",
+    "findInMyFiches": "find it in “My info sheets”",
+    "notCollectedTitle": "Info sheet not collected yet",
+    "notCollectedText": "Discover this spot to get it."
+  },
+  "toast": {
+    "newDiscovery": "New discovery",
+    "questComplete": "Quest complete",
+    "questCompleteText": "Well done, you've completed everything!",
+    "spotNotFound": "Spot not found",
+    "spotNotFoundText": "This QR code doesn't match any active spot in this quest.",
+    "otherQuest": "Another quest",
+    "otherQuestSpotText": "This QR code belongs to another quest.",
+    "otherQuestText": "This QR code opens another quest.",
+    "spotInactive": "Inactive spot",
+    "spotInactiveText": "This QR code doesn't match any active spot.",
+    "alreadyInQuest": "You're already in this quest",
+    "unknownQr": "QR code not recognised",
+    "unknownQrText": "This isn't an InSitu QR code."
+  },
+  "scan": {
+    "starting": "Starting the camera…",
+    "ready": "Ready",
+    "initializing": "Starting…",
+    "aimImage": "Frame a target image",
+    "aimImageOrQr": "Frame an image or a QR code",
+    "aimQr": "Point at a QR code",
+    "targetFound": "Target found",
+    "targetLost": "Target lost",
+    "help": "Help",
+    "helpText": "Help: frame the target image from 30–80 cm away. Even lighting works best.",
+    "viewSheet": "View details",
+    "cameraStartFailed": "Couldn't start the camera",
+    "cameraAccessFailed": "Can't access the camera"
+  },
+  "camera": {
+    "unsupported": "Camera not available in this browser (HTTPS required).",
+    "denied": "Camera access denied — allow it in your browser settings.",
+    "notFound": "No camera found on this device.",
+    "busy": "The camera is being used by another app."
+  },
+  "spot": {
+    "close": "Close details",
+    "kindQr": "QR spot",
+    "kindAr": "AR spot",
+    "empty": "This spot has no content yet.",
+    "fullscreen": "Full screen"
+  },
+  "media": {
+    "content": "Content",
+    "video": "Video",
+    "audio": "Audio",
+    "document": "Document",
+    "model3d": "3D model",
+    "interactive": "Interactive content",
+    "openExternal": "Open ↗",
+    "glbHint": "Drag to rotate · pinch to zoom",
+    "download": "Download",
+    "downloadName": "Download {{name}}",
+    "loadingModel": "Loading 3D model…",
+    "modelError": "Couldn't load the model."
+  },
+  "ar": {
+    "emptyCard": "(empty card)"
+  },
+  "quiz": {
+    "label": "Quiz",
+    "questionCount_one": "{{count}} question",
+    "questionCount_other": "{{count}} questions",
+    "required": "Required",
+    "optional": "Optional",
+    "defaultTitle": "Check what you've learned",
+    "best": "Best score: {{percent}}%",
+    "bestPassed": "Best score: {{percent}}% · passed",
+    "start": "Start the quiz",
+    "retake": "Retake the quiz",
+    "progress": "Question {{current}} / {{total}}",
+    "multiple": "More than one answer possible",
+    "previous": "Previous",
+    "next": "Next question",
+    "submit": "Submit my answers",
+    "grading": "Grading…",
+    "retry": "Try again",
+    "percent": "{{percent}}%",
+    "score_one": "{{count}} / {{max}} correct",
+    "score_other": "{{count}} / {{max}} correct",
+    "passed": "Quiz passed, well done!",
+    "notPassed": "Not yet: you need {{percent}}% to pass.",
+    "correct": "correct",
+    "wrong": "wrong",
+    "expected": "Expected answer: {{answers}}",
+    "restart": "Start over",
+    "errors": {
+      "network": "Couldn't send — check your connection.",
+      "cardRequired": "A learner card is required.",
+      "notFound": "Quiz not found.",
+      "noQuestion": "This quiz has no questions."
+    }
+  },
+  "card": {
+    "title": "Learner card",
+    "chip": "My card",
+    "scanHint": "Point at your card's QR code",
+    "noPersonalData": "no personal data collected",
+    "fichesIntro": "Collected by discovering spots, kept with your card.",
+    "none": {
+      "title": "No card yet",
+      "text": "Your learner card is created automatically with your first discovery. It keeps your progress and quiz results, with no email or password.",
+      "create": "Create my card now"
+    },
+    "have": {
+      "title": "I already have a card",
+      "text": "Pick up your progress on this phone.",
+      "scan": "Scan my card",
+      "type": "Enter the code"
+    },
+    "view": {
+      "header": "Learner card · InSitu",
+      "code": "Code",
+      "qrLabel": "Card QR code",
+      "hint": "Scan this QR code to pick up your progress on another device. Keep it to yourself: it gives access to your results."
+    },
+    "actions": {
+      "saveImage": "Save my card (image)",
+      "shareTitle": "My InSitu learner card",
+      "fileName": "insitu-learner-card-{{code}}.png",
+      "displayName": "Display name",
+      "ok": "OK",
+      "nameSaved": "Name saved.",
+      "key": "Card key:",
+      "show": "show",
+      "keyHint": "With the code and key you can enter the card by hand.",
+      "forget": "Forget on this device",
+      "forgetConfirm": "Forget the card on this device? You can get it back with its QR code.",
+      "delete": "Delete my card",
+      "deleteConfirm": "Permanently delete the card, your progress and your results?"
+    },
+    "incoming": {
+      "title": "Use card <mono>{{code}}</mono>?",
+      "same": "This is already this device's card.",
+      "replace": "The current card ({{code}}) will be forgotten on this device — keep its QR code if you want to get it back.",
+      "restore": "Your progress and results linked to this card will be restored on this device.",
+      "use": "Use"
+    },
+    "type": {
+      "code": "Code (8 characters)",
+      "key": "Key (16 characters)",
+      "submit": "Confirm"
+    },
+    "png": {
+      "header": "LEARNER CARD · INSITU",
+      "code": "CODE",
+      "hint": "Scan the QR code to pick up your progress.",
+      "key": "Key: {{key}}"
+    },
+    "errors": {
+      "wrongCredentials": "Wrong code or key (or the card was deleted).",
+      "failed": "Failed",
+      "createFailed": "Couldn't create the card",
+      "cannotCreate": "Couldn't create the learner card",
+      "cameraUnavailable": "Camera unavailable."
+    }
+  },
+  "redirect": {
+    "unknownQr": "Unknown QR code",
+    "unknownQrText": "This spot doesn't exist, or its quest isn't published."
+  },
+  "docKind": {
+    "pdf": "PDF",
+    "text": "Document",
+    "sheet": "Spreadsheet",
+    "slides": "Presentation",
+    "image": "Image",
+    "video": "Video",
+    "audio": "Audio",
+    "archive": "Archive",
+    "link": "Link",
+    "file": "File"
+  },
+  "themes": {
+    "nuit": { "name": "Night", "description": "Dark and understated — the original theme." },
+    "clair": { "name": "Light institutional", "description": "Light background, readable in daylight." },
+    "atelier": { "name": "Workshop", "description": "Graphite and safety yellow — industry, maintenance." },
+    "foret": { "name": "Forest", "description": "Deep greens — nature, environment, heritage." },
+    "ocean": { "name": "Ocean", "description": "Deep teal — science, museums." },
+    "ludique": { "name": "Playful", "description": "Purple and rounded type — young audiences." },
+    "list": { "name": "LIST", "description": "White and ink, Bebas Neue headings — LIST branding." }
+  }
+}

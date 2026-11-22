@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LanguageSelect } from '../ui/LanguageSelect';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -6,17 +8,20 @@ import { useNavigate } from 'react-router-dom';
 import { pb } from '../lib/pb';
 import { useAuth } from '../stores/auth';
 import { Button, Input, Label, FieldError, Logo, Spinner } from '../ui';
+import { i18n } from '../i18n';
+import { translateServerError } from '../lib/serverErrors';
 
-const loginSchema = z.object({
-  email: z.string().email('Email invalide'),
-  password: z.string().min(8, '8 caractères minimum'),
+// Built at validation time so the messages follow the interface language.
+const loginSchema = () => z.object({
+  email: z.string().email(i18n.t('auth.errors.invalidEmail')),
+  password: z.string().min(8, i18n.t('auth.errors.passwordMin')),
 });
 
-const registerSchema = loginSchema.extend({
-  name: z.string().min(1, 'Champ requis').max(80, 'Trop long'),
+const registerSchema = () => loginSchema().extend({
+  name: z.string().min(1, i18n.t('common.required')).max(80, i18n.t('auth.errors.tooLong')),
 });
 
-type RegisterInput = z.infer<typeof registerSchema>;
+type RegisterInput = z.infer<ReturnType<typeof registerSchema>>;
 
 type SignupMode = 'open' | 'sso' | 'closed';
 
@@ -49,6 +54,7 @@ export default function AuthPage() {
   const [options, setOptions] = useState<AuthOptions | null>(null);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { login, loginWithProvider, register: registerUser } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
   const [ssoBusy, setSsoBusy] = useState<string | null>(null);
@@ -68,7 +74,7 @@ export default function AuthPage() {
     formState: { errors, isSubmitting },
     reset,
   } = useForm<RegisterInput>({
-    resolver: zodResolver(isRegister ? registerSchema : loginSchema),
+    resolver: zodResolver(isRegister ? registerSchema() : loginSchema()),
     defaultValues: { email: '', password: '', name: '' },
   });
 
@@ -82,8 +88,8 @@ export default function AuthPage() {
       }
       navigate('/', { replace: true });
     } catch (err) {
-      const msg = (err as { message?: string })?.message || 'Échec de l\'authentification';
-      setServerError(msg);
+      const msg = (err as { message?: string })?.message;
+      setServerError(msg ? translateServerError(msg) : t('auth.errors.failed'));
     }
   }
 
@@ -95,7 +101,8 @@ export default function AuthPage() {
       navigate('/', { replace: true });
     } catch (err) {
       const data = err as { response?: { message?: string }; message?: string };
-      setServerError(data.response?.message || data.message || 'Connexion SSO impossible');
+      const msg = data.response?.message || data.message;
+      setServerError(msg ? translateServerError(msg) : t('auth.errors.ssoFailed'));
     } finally {
       setSsoBusy(null);
     }
@@ -108,7 +115,8 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-full grid place-items-center p-8" style={{ background: 'radial-gradient(circle at 50% 0%, rgba(59,130,246,0.10), transparent 50%), #09090B' }}>
+    <div className="relative min-h-full grid place-items-center p-8" style={{ background: 'radial-gradient(circle at 50% 0%, rgba(59,130,246,0.10), transparent 50%), #09090B' }}>
+      <LanguageSelect className="absolute top-4 right-4 w-36" />
       <div className="w-full max-w-[400px]">
         <div className="flex items-center gap-2.5 mb-10">
           <Logo size={36} />
@@ -116,23 +124,23 @@ export default function AuthPage() {
         </div>
 
         <h1 className="heading-tighter text-[32px] font-semibold leading-tight">
-          {isRegister ? 'Crée ton compte éditeur' : 'Connecte-toi pour créer une quête'}
+          {isRegister ? t('auth.registerTitle') : t('auth.loginTitle')}
         </h1>
         {canRegister && (
           <p className="mt-3 text-zinc-400 text-[14px]">
-            {isRegister ? 'Déjà un compte ? ' : 'Première fois ici ? '}
+            {isRegister ? t('auth.haveAccount') : t('auth.firstTime')}
             <button
               type="button"
               onClick={() => switchMode(isRegister ? 'login' : 'register')}
               className="text-blue-400 hover:text-blue-300 underline-offset-4 hover:underline"
             >
-              {isRegister ? 'Se connecter' : 'Créer un compte'}
+              {isRegister ? t('auth.login') : t('auth.createAccount')}
             </button>.
           </p>
         )}
 
         {!options && (
-          <div className="mt-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> Chargement…</div>
+          <div className="mt-8 flex items-center gap-2 text-zinc-500 text-[13px]"><Spinner className="w-4 h-4" /> {t('common.loading')}</div>
         )}
 
         {options && !isRegister && options.providers.length > 0 && (
@@ -140,18 +148,18 @@ export default function AuthPage() {
             {options.providers.map((p) => (
               <Button key={p.name} type="button" variant="secondary" size="lg" className="w-full"
                       loading={ssoBusy === p.name} disabled={!!ssoBusy} onClick={() => sso(p.name)}>
-                Continuer avec {p.displayName}
+                {t('auth.continueWith', { provider: p.displayName })}
               </Button>
             ))}
             {options.signupMode === 'sso' && (
-              <p className="text-[12px] text-zinc-500 pt-1">Première connexion ? Ton compte est créé automatiquement via le SSO.</p>
+              <p className="text-[12px] text-zinc-500 pt-1">{t('auth.ssoAutoCreate')}</p>
             )}
           </div>
         )}
 
         {options && !isRegister && options.providers.length > 0 && options.password && (
           <div className="mt-6 flex items-center gap-3 text-[11px] text-zinc-600 uppercase tracking-wider">
-            <span className="h-px flex-1 bg-white/10" /> ou <span className="h-px flex-1 bg-white/10" />
+            <span className="h-px flex-1 bg-white/10" /> {t('auth.or')} <span className="h-px flex-1 bg-white/10" />
           </div>
         )}
 
@@ -159,32 +167,32 @@ export default function AuthPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
             {isRegister && (
               <div>
-                <Label htmlFor="name">Nom affiché</Label>
+                <Label htmlFor="name">{t('auth.displayName')}</Label>
                 <Input id="name" {...register('name')} invalid={!!errors.name} placeholder="Jimmy" />
                 <FieldError>{errors.name?.message}</FieldError>
               </div>
             )}
 
             <div>
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t('auth.email')}</Label>
               <Input id="email" type="email" {...register('email')} invalid={!!errors.email} placeholder="hello@example.com" autoComplete="email" />
               <FieldError>{errors.email?.message}</FieldError>
             </div>
 
             <div>
-              <Label htmlFor="password">Mot de passe</Label>
+              <Label htmlFor="password">{t('auth.password')}</Label>
               <Input id="password" type="password" {...register('password')} invalid={!!errors.password} placeholder="••••••••" autoComplete={isRegister ? 'new-password' : 'current-password'} />
               <FieldError>{errors.password?.message}</FieldError>
             </div>
 
             <Button type="submit" loading={isSubmitting} size="lg" className="w-full mt-2">
-              {isRegister ? 'Créer le compte' : 'Se connecter'}
+              {isRegister ? t('auth.createAccountSubmit') : t('auth.login')}
             </Button>
           </form>
         )}
 
         {options && !options.password && options.providers.length === 0 && (
-          <p className="mt-8 text-[13px] text-amber-300">Aucune méthode de connexion n'est activée. Un administrateur doit configurer PocketBase.</p>
+          <p className="mt-8 text-[13px] text-amber-300">{t('auth.noMethod')}</p>
         )}
 
         {serverError && (
@@ -194,7 +202,7 @@ export default function AuthPage() {
         )}
 
         {options?.signupMode === 'closed' && (
-          <p className="mt-6 text-[12px] text-zinc-500">Pas encore de compte ? Demande un accès à un administrateur.</p>
+          <p className="mt-6 text-[12px] text-zinc-500">{t('auth.noAccountClosed')}</p>
         )}
 
         <p className="mt-6 text-center text-[11px] text-zinc-500">InSitu AR · PocketBase 0.22.57</p>

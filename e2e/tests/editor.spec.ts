@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { APPRENANT_URL, EDITOR_URL } from './env';
 import { PDF_TINY, PNG_1x1, loginEditor, newLearner, newUser, seedExperience, seedQrQuest, uid } from './helpers';
+import { text } from './locales';
 
 test.describe('editor (back-office)', () => {
   test('redirects anonymous visitors to the login page', async ({ page }) => {
@@ -314,5 +315,30 @@ test.describe('editor (back-office)', () => {
     await expect(page.getByRole('heading', { name: /Connecte-toi/ })).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(heavy).toEqual([]);
+  });
+
+  test('the interface language (FR / DE / EN) is saved on the account and follows the editor to another browser', async ({ page, browser }) => {
+    const user = await newUser('lang');
+    // The login page has its own picker
+    await page.goto(`${EDITOR_URL}/login`);
+    await page.getByTestId('language-select').selectOption('en');
+    await expect(page.getByRole('heading', { name: text('editor', 'en', 'auth.loginTitle') })).toBeVisible();
+    await page.getByTestId('language-select').selectOption('fr');
+    await loginEditor(page, user);
+
+    await page.getByTestId('language-select').selectOption('de');
+    await expect(page.getByRole('heading', { name: text('editor', 'de', 'common.myQuests') })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect.poll(async () => (await user.pb.collection('users').getOne(user.id)).language).toBe('de');
+
+    // Another browser, in French: the account's language wins once signed in
+    const other = await browser.newContext({ locale: 'fr-FR' });
+    const page2 = await other.newPage();
+    await page2.goto(`${EDITOR_URL}/login`);
+    await page2.getByLabel('Email').fill(user.email);
+    await page2.getByLabel('Mot de passe').fill(user.password);
+    await page2.getByRole('button', { name: 'Se connecter' }).click();
+    await expect(page2.getByRole('heading', { name: text('editor', 'de', 'common.myQuests') })).toBeVisible();
+    await other.close();
   });
 });
