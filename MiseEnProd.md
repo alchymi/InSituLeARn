@@ -347,6 +347,30 @@ Si une migration échoue, ne pas redémarrer en boucle — vérifier l'état ave
 
 ---
 
+## Déplacer l'instance vers une autre machine (ex. VM du sysadmin)
+
+Toute l'instance tient dans **le repo + `.env` + `server/pocketbase/pb_data`**. Rien d'autre n'est propre à la machine : pas de chemin absolu, ports et domaines dans `.env`, tunnel au niveau de l'OS.
+
+Sur l'ancienne machine :
+
+```bash
+docker compose --profile prod stop        # base figée et cohérente avant la copie
+tar -czf insitu-migration.tar.gz .env server/pocketbase/pb_data
+```
+
+Sur la nouvelle (Linux) : cloner le repo sur la même branche, extraire l'archive à la racine **avant** le premier démarrage, puis :
+
+1. `.env` : changer les 3 URL publiques si le domaine change ; changer les ports si l'étape 2 montre un conflit. `BIND_ADDRESS=127.0.0.1` si cloudflared tourne sur la VM elle-même ; `0.0.0.0` s'il tourne sur une autre machine ou dans un container (et alors filtrer au pare-feu).
+2. `docker compose --profile prod up -d --build`, puis tests de l'étape 4.
+3. Tunnel : 5A (token, dashboard) ou 5B (`config.yml`, `systemctl restart cloudflared`). Si les **mêmes** hostnames passent sur la VM, retirer d'abord les Public Hostnames du tunnel de l'ancienne machine (ou stopper son cloudflared), sinon deux origines répondent.
+4. Tests publics de l'étape 5, puis arrêter définitivement l'ancienne instance (`docker compose --profile prod down`).
+
+Si le domaine change : les QR codes déjà imprimés pointent vers l'ancien domaine. Garder une redirection de l'ancien hostname `insituplay` vers le nouveau (règle de redirection Cloudflare), ou réimprimer.
+
+Le cours eXeLearning qui accompagne l'outil se déplace à part : le fichier `.elpx` s'importe dans n'importe quel eXeLearning 4 (Fichier → Ouvrir). Ses deux liens vers l'instance (éditeur, quête de démo) sont deux constantes en tête de `course.js` dans le dossier du cours : les changer et reconstruire. Le thème « Skilltech — Chapters » doit être installé sur l'eXeLearning cible (sinon le cours s'affiche avec le thème de base).
+
+---
+
 ## Garde-fous pour Claude
 
 - **Avant de killer un container existant** (autre que ceux de ce projet), demander confirmation. Le home lab peut héberger d'autres services dépendants.
