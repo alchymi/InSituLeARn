@@ -24,19 +24,19 @@ export const isSuperAdmin = (user: UserRecord | null) => user?.role === 'admin';
 export const useAuth = create<AuthState>((set) => {
   // Hydrate listener
   pb.authStore.onChange(() => {
-    const user = (pb.authStore.model as UserRecord | null) ?? null;
+    const user = (pb.authStore.record as UserRecord | null) ?? null;
     set({ user });
     applyAccountLanguage(user);
   }, false);
 
   return {
-    user: (pb.authStore.model as UserRecord | null) ?? null,
+    user: (pb.authStore.record as UserRecord | null) ?? null,
     ready: false,
 
     hydrate: () => {
       // PB SDK restores the session from localStorage on import. Refresh it in the
       // background so role changes (e.g. promoted to super admin) are picked up.
-      const user = (pb.authStore.model as UserRecord | null) ?? null;
+      const user = (pb.authStore.record as UserRecord | null) ?? null;
       set({ user, ready: true });
       applyAccountLanguage(user);
       if (pb.authStore.isValid) {

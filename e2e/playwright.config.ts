@@ -83,6 +83,7 @@ export default defineConfig({
       stdout: 'ignore',
       stderr: 'pipe',
       env: {
+        PB_TEST_PORT: new URL(PB_URL).port, // E2E_PB_URL may move it off 8099 (busy on some machines)
         PB_ADMIN_EMAIL: PB_ADMIN.email,
         PB_ADMIN_PASSWORD: PB_ADMIN.password,
         INSITU_SUPERADMINS: SUPERADMIN_EMAILS.join(','),

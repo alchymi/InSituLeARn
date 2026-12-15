@@ -21,8 +21,8 @@ importers:
         specifier: 9.3.0
         version: 9.3.0
       pocketbase:
-        specifier: 0.21.5
-        version: 0.21.5
+        specifier: 0.29.0
+        version: 0.29.0
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -133,8 +133,8 @@ packages:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
     engines: {node: '>=10.13.0'}
 
-  pocketbase@0.21.5:
-    resolution: {integrity: sha512-bnI/uinnQps+ElSlzxkc4yvwuSFfKcoszDtXH/4QT2FhGq2mJVUvDlxn+rjRXVntUjPfmMG5LEPZ1eGqV6ssog==}
+  pocketbase@0.29.0:
+    resolution: {integrity: sha512-GIEcwI9zTeK++TMV97nIjMbcLvzTzvbQQF32af5WikWQpELHQosI5Rb6+y1ikVL2ezl0X+Itd9ds1USpYvGYug==}
 
   qrcode@1.5.4:
     resolution: {integrity: sha512-1ca71Zgiu6ORjHqFBDpnSMTR2ReToX4l1Au1VFLyVeBTFavzQnv5JxMFr3ukHVKpSrSA2MCk0lNJSykjUfz7Zg==}
@@ -267,7 +267,7 @@ snapshots:
 
   pngjs@5.0.0: {}
 
-  pocketbase@0.21.5: {}
+  pocketbase@0.29.0: {}
 
   qrcode@1.5.4:
     dependencies:

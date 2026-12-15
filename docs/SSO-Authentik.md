@@ -6,7 +6,7 @@ seulement s'il est activé). Brancher Authentik (ou Keycloak, Microsoft Entra ID
 donc **uniquement par configuration**, sans toucher au code.
 
 > Les apprenants ne sont pas concernés : ils restent anonymes (carte apprenant).
-> PocketBase 0.22 ne gère pas SAML : passer par OIDC (Authentik sait faire le pont SAML → OIDC).
+> PocketBase ne gère pas SAML : passer par OIDC (Authentik sait faire le pont SAML → OIDC).
 
 ## 1. Côté Authentik
 
@@ -31,7 +31,7 @@ donc **uniquement par configuration**, sans toucher au code.
 
 ## 2. Côté PocketBase
 
-1. Ouvre le tableau de bord `https://<URL PocketBase>/_/` → **Settings → Auth providers → OpenID Connect (oidc)**.
+1. Ouvre le tableau de bord `https://<URL PocketBase>/_/` → **Collections → users → ⚙ (Edit collection) → Options → OAuth2** : active OAuth2, puis **Add provider → OpenID Connect (oidc)** (depuis PocketBase 0.23 les fournisseurs se règlent par collection, plus dans *Settings*).
 2. Active-le et remplis : *Client ID*, *Client secret*, *Display name* `Authentik` (texte du bouton
    « Continuer avec Authentik »), les trois URLs ci-dessus, **Support PKCE : oui**. Enregistre.
 3. (Optionnel) Pour imposer le SSO : **Collections → users → ⚙ Options** → désactive *Email/Password*.
@@ -67,8 +67,8 @@ donc **uniquement par configuration**, sans toucher au code.
 
 ## Sécurité
 
-- PocketBase **0.22.57** inclut le correctif de **CVE-2026-44166** (détournement de compte via la
-  liaison automatique OAuth2) — ne pas redescendre sous 0.22.42 si le SSO est activé.
+- PocketBase **0.43.1** inclut le correctif de **CVE-2026-44166** (détournement de compte via la
+  liaison automatique OAuth2).
 - Le *Client Secret* ne doit jamais être commité : il vit uniquement dans le tableau de bord PocketBase
   (stocké dans `pb_data`, donc inclus dans les sauvegardes — à protéger en conséquence).
 - Le parcours complet est couvert par les tests e2e (`e2e/tests/auth.spec.ts`) avec un fournisseur

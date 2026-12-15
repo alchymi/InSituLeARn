@@ -117,7 +117,7 @@ function saveCard(card: LearnerCard) {
 }
 
 function isLearnerSession() {
-  return pb.authStore.isValid && (pb.authStore.model as { collectionName?: string } | null)?.collectionName === 'learners';
+  return pb.authStore.isValid && (pb.authStore.record as { collectionName?: string } | null)?.collectionName === 'learners';
 }
 
 async function login(code: string, secret: string) {
@@ -152,7 +152,7 @@ export function ensureLearner(): Promise<LearnerCard> {
     pending = (async () => {
       const card = loadCard();
       if (card) {
-        if (isLearnerSession() && pb.authStore.model?.id === card.id) return card;
+        if (isLearnerSession() && pb.authStore.record?.id === card.id) return card;
         try {
           await login(card.code, card.secret);
           return card;

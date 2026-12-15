@@ -16,7 +16,9 @@ import { pipeline } from 'node:stream/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PB_VERSION = process.env.PB_VERSION || '0.22.57';
+const PB_VERSION = process.env.PB_VERSION || '0.43.1';
+// Since Oct 2026 PocketBase is released on its author's own host (GitHub repo archived).
+const PB_DOWNLOAD = process.env.PB_DOWNLOAD || 'https://ganigeorgiev.com/meta/pocketbase/pocketbase/download';
 const PORT = process.env.PB_TEST_PORT || '8099';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +42,7 @@ async function ensureBinary() {
   if (existsSync(exe)) return;
   mkdirSync(binDir, { recursive: true });
   const asset = platformAsset();
-  const url = `https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/${asset}`;
+  const url = `${PB_DOWNLOAD}/v${PB_VERSION}/${asset}`;
   console.log(`[pb] downloading ${url}`);
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`Download failed: HTTP ${res.status}`);
@@ -62,15 +64,16 @@ mkdirSync(dataDir, { recursive: true });
 // Dashboard admin (PocketBase "superuser") used by tests to configure auth providers, like a real admin would.
 const adminEmail = process.env.PB_ADMIN_EMAIL || 'e2e-admin@e2e.test';
 const adminPassword = process.env.PB_ADMIN_PASSWORD || 'e2e-admin-password';
-// `admin create` needs an initialized database: apply the migrations first.
+// `superuser upsert` needs an initialized database: apply the migrations first.
 execFileSync(exe, ['migrate', 'up', `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`, `--hooksDir=${hooksDir}`], { stdio: 'inherit' });
-const out = execFileSync(exe, ['admin', 'create', adminEmail, adminPassword, `--dir=${dataDir}`], { encoding: 'utf8' });
-if (!/Successfully/i.test(out)) throw new Error(`admin create failed: ${out}`);
+const out = execFileSync(exe, ['superuser', 'upsert', adminEmail, adminPassword, `--dir=${dataDir}`], { encoding: 'utf8' });
+if (!/Successfully/i.test(out)) throw new Error(`superuser upsert failed: ${out}`);
 
 console.log(`[pb] serving on http://127.0.0.1:${PORT} (data: ${dataDir})`);
 const child = spawn(
   exe,
-  ['serve', `--http=127.0.0.1:${PORT}`, `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`, `--hooksDir=${hooksDir}`],
+  // --automigrate=false: tests change collections (OAuth2 config) — never write migration files into the repo.
+  ['serve', `--http=127.0.0.1:${PORT}`, `--dir=${dataDir}`, `--migrationsDir=${migrationsDir}`, `--hooksDir=${hooksDir}`, '--automigrate=false'],
   { stdio: 'inherit' }
 );
 

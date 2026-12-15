@@ -44,8 +44,8 @@ async function loadAuthOptions(): Promise<AuthOptions> {
     pb.send<{ signupMode: SignupMode }>('/api/insitu/auth-config', { method: 'GET' }).catch(() => ({ signupMode: 'open' as SignupMode })),
   ]);
   return {
-    providers: (methods.authProviders ?? []).map((p) => ({ name: p.name, displayName: p.displayName || p.name })),
-    password: methods.emailPassword,
+    providers: (methods.oauth2?.enabled ? methods.oauth2.providers ?? [] : []).map((p) => ({ name: p.name, displayName: p.displayName || p.name })),
+    password: !!methods.password?.enabled,
     signupMode: config.signupMode,
   };
 }
@@ -205,7 +205,7 @@ export default function AuthPage() {
           <p className="mt-6 text-[12px] text-zinc-500">{t('auth.noAccountClosed')}</p>
         )}
 
-        <p className="mt-6 text-center text-[11px] text-zinc-500">InSitu AR · PocketBase 0.22.57</p>
+        <p className="mt-6 text-center text-[11px] text-zinc-500">InSitu AR · PocketBase 0.43.1</p>
       </div>
     </div>
   );

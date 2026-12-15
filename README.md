@@ -2,7 +2,7 @@
 
 Plateforme WebAR de formation **en situation réelle**. Un éditeur prépare une « quête » : des **spots** placés dans un lieu physique, chacun débloqué par une **image cible en réalité augmentée** ou par un **QR code imprimé**. L'apprenant scanne avec son téléphone, sans installation, et découvre le contenu superposé à l'objet, à la machine ou au panneau.
 
-Stack open source, self-hosted : **Vite + React + TypeScript + Tailwind + Three.js + MindAR** côté front, **PocketBase 0.22.57** + SQLite côté back, **Docker Compose** pour le déploiement.
+Stack open source, self-hosted : **Vite + React + TypeScript + Tailwind + Three.js + MindAR** côté front, **PocketBase 0.43.1** + SQLite côté back, **Docker Compose** pour le déploiement.
 
 ## Fonctionnalités
 
@@ -75,7 +75,7 @@ Suite Playwright dans `e2e/` (environ 90 tests, 1 à 2 minutes) :
 - **règles d'accès PocketBase** ;
 - **cohérence des traductions**.
 
-Pas besoin de Docker : le harness télécharge PocketBase 0.22.57, démarre une base vierge avec les vraies migrations et lance les deux fronts sur des ports dédiés.
+Pas besoin de Docker : le harness télécharge PocketBase 0.43.1, démarre une base vierge avec les vraies migrations et lance les deux fronts sur des ports dédiés.
 
 ```bash
 cd e2e
@@ -132,7 +132,7 @@ tar -czf insitu-backup-$(date +%Y-%m-%d).tar.gz ./server/pocketbase/pb_data ./se
 | Traductions | i18next + react-i18next (FR / DE / EN) |
 | State | Zustand, TanStack Query |
 | Forms | React Hook Form + Zod |
-| Backend | PocketBase 0.22.57 (Go), SQLite, hooks JS (quiz, inscriptions) |
+| Backend | PocketBase 0.43.1 (Go), SQLite, hooks JS (quiz, inscriptions) |
 | Sécurité HTML | DOMPurify (cartes info riches) |
 | Tests | Playwright (e2e, AR avec fausse caméra, règles d'API) |
 | Container | Docker, Docker Compose, nginx-alpine pour les fronts |

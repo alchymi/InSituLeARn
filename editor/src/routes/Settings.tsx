@@ -210,15 +210,19 @@ function PasswordCard({ user }: { user: UserRecord }) {
     if (next !== confirm) return setMsg({ error: t('settings.password.mismatch') });
     setBusy(true);
     setMsg({});
+    // Changing the password invalidates the current token. A request running meanwhile then gets a 401,
+    // and the SDK (≥ 0.29) would clear the session before we sign in again: suspend that until we have.
+    pb.autoClearAuthStore(false);
     try {
       await pb.collection('users').update(user.id, { oldPassword: current, password: next, passwordConfirm: confirm });
-      // Changing the password invalidates the current token: sign in again with the new one
+      // Sign in again with the new password
       await pb.collection('users').authWithPassword(user.email, next);
       setCurrent(''); setNext(''); setConfirm('');
       setMsg({ ok: t('settings.password.changed') });
     } catch (err) {
       setMsg({ error: (err as { status?: number }).status === 400 ? t('settings.password.wrongCurrent') : errorText(err) });
     } finally {
+      pb.autoClearAuthStore(true);
       setBusy(false);
     }
   }

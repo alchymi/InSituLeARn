@@ -6,7 +6,7 @@ import {
 import { EXTERNAL } from './env';
 
 /**
- * API rules — run against a real PocketBase 0.22.57 with the repo's migrations.
+ * API rules — run against a real PocketBase 0.43.1 with the repo's migrations.
  * "alice" is a legitimate author with a published experience; "mallory" is any
  * self-registered account trying to tamper with it.
  */
@@ -457,14 +457,14 @@ test.describe('PocketBase API rules', () => {
         expect(pub.document).toMatch(/^page_\w{10}\.html$/);
 
         // Uploaded HTML / SVG must not run on the PocketBase origin (it hosts the admin dashboard)
-        const served = await fetch(anonClient().files.getUrl(html, html.document));
+        const served = await fetch(anonClient().files.getURL(html, html.document));
         expect(served.status).toBe(200);
         expect(served.headers.get('content-disposition')).toMatch(/^attachment/);
         expect(served.headers.get('content-security-policy')).toContain('sandbox');
 
         // PDFs open in the browser; ?download=1 forces the download
-        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document))).headers.get('content-disposition')).toMatch(/^inline/);
-        expect((await fetch(anonClient().files.getUrl(pdf, pdf.document, { download: true }))).headers.get('content-disposition')).toMatch(/^attachment/);
+        expect((await fetch(anonClient().files.getURL(pdf, pdf.document))).headers.get('content-disposition')).toMatch(/^inline/);
+        expect((await fetch(anonClient().files.getURL(pdf, pdf.document, { download: true }))).headers.get('content-disposition')).toMatch(/^attachment/);
       } finally {
         await alice.pb.collection('ar_contents').delete(html.id);
         await alice.pb.collection('ar_contents').delete(pdf.id);

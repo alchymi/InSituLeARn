@@ -14,7 +14,7 @@
     "i18next": "26.7.2",
     "jsqr": "1.4.0",
     "mind-ar": "1.2.5",
-    "pocketbase": "0.21.5",
+    "pocketbase": "0.29.0",
     "qrcode": "1.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",

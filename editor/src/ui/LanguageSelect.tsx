@@ -13,7 +13,7 @@ export function LanguageSelect({ className = '' }: { className?: string }) {
   async function change(value: string) {
     if (!isLang(value)) return;
     await setLanguage(value);
-    const user = pb.authStore.model;
+    const user = pb.authStore.record;
     if (user && user.collectionName === 'users' && user.language !== value) {
       pb.collection('users').update(user.id, { language: value }).catch(() => { /* kept in this browser */ });
     }

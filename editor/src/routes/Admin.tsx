@@ -1,7 +1,7 @@
 import { Link, Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RecordModel } from 'pocketbase';
+import type { PbRecord } from '../types';
 import { pb } from '../lib/pb';
 import { getConfig } from '../lib/config';
 import { isSuperAdmin, useAuth } from '../stores/auth';
@@ -11,7 +11,7 @@ import { statusLabel } from '../lib/status';
 
 const SETTINGS_ID = 'insitusettings1';
 type SignupMode = 'open' | 'sso' | 'closed';
-type Settings = RecordModel & { signupMode: SignupMode };
+type Settings = PbRecord & { signupMode: SignupMode };
 type QuestWithAuthor = ExperienceRecord & { expand?: { createdBy?: UserRecord } };
 
 /** Labels: locales `admin.signup.<mode>.{title,hint}`. */

@@ -9,11 +9,13 @@ export const PNG_1x1 = Buffer.from(
 );
 
 /** Minimal MP3 (ID3v2 header + one silent MPEG frame header) — detected as audio/mpeg. */
+// PocketBase ≥ 0.23 sniffs the content: a lone MPEG frame is not recognized as audio/mpeg any more,
+// 3+ consecutive frames are. 4 frames of 417 bytes (MPEG-1 Layer III, 128 kbit/s, 44.1 kHz).
+const MP3_FRAME = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(413)]);
 export const MP3_TINY = Buffer.concat([
   Buffer.from('ID3'),
   Buffer.from([0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
-  Buffer.from([0xff, 0xfb, 0x90, 0x64]),
-  Buffer.alloc(413),
+  MP3_FRAME, MP3_FRAME, MP3_FRAME, MP3_FRAME,
 ]);
 
 export function uid(prefix = '') {
@@ -40,7 +42,7 @@ export async function newUser(label: string): Promise<TestUser> {
   const password = 'e2e-password-123';
   await pb.collection('users').create({ email, password, passwordConfirm: password, name: label });
   await pb.collection('users').authWithPassword(email, password);
-  return { pb, id: pb.authStore.model!.id, email, password };
+  return { pb, id: pb.authStore.record!.id, email, password };
 }
 
 export interface Seeded {
@@ -100,7 +102,7 @@ export async function seedExperience(
 /** PocketBase dashboard admin ("superuser") — bypasses API rules, used to configure the instance. */
 export async function pbAdmin() {
   const pb = anonClient();
-  await pb.admins.authWithPassword(PB_ADMIN.email, PB_ADMIN.password);
+  await pb.collection('_superusers').authWithPassword(PB_ADMIN.email, PB_ADMIN.password);
   return pb;
 }
 
@@ -112,16 +114,23 @@ export async function setSignupMode(mode: SignupMode) {
 
 /** Enable (or disable) the generic OIDC provider pointing at the mock IdP — what an admin does for Authentik. */
 export async function configureOidc(enabled: boolean, displayName = 'Authentik (test)') {
-  await (await pbAdmin()).settings.update({
-    oidcAuth: {
+  // PocketBase ≥ 0.23: OAuth2 providers are configured per auth collection (users → Options → OAuth2).
+  const admin = await pbAdmin();
+  const users = await admin.collections.getOne('users');
+  await admin.collections.update('users', {
+    oauth2: {
+      ...users.oauth2,
       enabled,
-      clientId: 'insitu-editor',
-      clientSecret: 'e2e-secret',
-      authUrl: `${MOCK_OIDC_URL}/authorize`,
-      tokenUrl: `${MOCK_OIDC_URL}/token`,
-      userApiUrl: `${MOCK_OIDC_URL}/userinfo`,
-      displayName,
-      pkce: true,
+      providers: enabled ? [{
+        name: 'oidc',
+        clientId: 'insitu-editor',
+        clientSecret: 'e2e-secret',
+        authURL: `${MOCK_OIDC_URL}/authorize`,
+        tokenURL: `${MOCK_OIDC_URL}/token`,
+        userInfoURL: `${MOCK_OIDC_URL}/userinfo`,
+        displayName,
+        pkce: true,
+      }] : [],
     },
   });
 }
@@ -152,7 +161,7 @@ export async function newLearner(): Promise<TestLearner> {
   const secret = pick(16);
   await pb.collection('learners').create({ username: code, password: secret, passwordConfirm: secret, displayName: 'Testeur' });
   await pb.collection('learners').authWithPassword(code, secret);
-  return { pb, id: pb.authStore.model!.id, code, secret };
+  return { pb, id: pb.authStore.record!.id, code, secret };
 }
 
 export interface ContentSeed {

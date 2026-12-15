@@ -284,7 +284,7 @@ Si une étape échoue → consulter la section Troubleshooting plus bas.
 2. **Console d'admin PocketBase derrière Cloudflare Access.** Dans Zero Trust → Access → Applications → *Self-hosted* : hostname `insitupb.<domaine>`, chemin `_/` (couvre `/_/*`), politique « emails autorisés » limitée aux admins.
    - **Ne protège jamais `/api/*`** : l'éditeur et l'apprenant en ont besoin.
    - Gratuit jusqu'à 50 utilisateurs.
-3. **Limite de débit sur la création de cartes apprenants**, seule écriture publique (PocketBase 0.22 n'a pas de limiteur de débit). Dans Cloudflare → Security → WAF → *Rate limiting rules* :
+3. **Limite de débit sur la création de cartes apprenants**, seule écriture publique (le limiteur intégré de PocketBase n'est pas configuré : derrière le tunnel il ne verrait qu'une seule IP). Dans Cloudflare → Security → WAF → *Rate limiting rules* :
    - condition : hostname `insitupb.<domaine>`, chemin `/api/collections/learners/records`, méthode `POST` ;
    - seuil : par exemple 20 requêtes par minute et par IP ;
    - action : bloquer.
@@ -344,6 +344,24 @@ docker compose logs --tail=50 pocketbase
 ```
 
 Si une migration échoue, ne pas redémarrer en boucle — vérifier l'état avec l'utilisateur avant d'aller plus loin (la base pourrait être partiellement migrée).
+
+---
+
+## Passer une instance PocketBase 0.22 en 0.43 (une seule fois)
+
+Depuis décembre 2026 le dépôt est en PocketBase 0.43.1. Une instance encore en 0.22 (base créée avant) se convertit **automatiquement** au premier démarrage de la 0.43 : admins → `_superusers`, règles `@request.data` → `@request.body`, codes des cartes apprenants conservés. La conversion est **irréversible** : sauvegarde d'abord.
+
+```bash
+docker compose --profile prod stop
+tar -czf "pb_data-avant-0.43-$(date +%Y%m%d-%H%M).tar.gz" server/pocketbase/pb_data   # retour arrière = restaurer ceci + l'ancienne image
+git pull                                                  # branche contenant la migration 0.43
+docker compose --profile prod up -d --build
+docker compose logs --tail=30 pocketbase                  # pas d'erreur de migration
+```
+
+Puis vérifier : connexion à `<pb>/_/` avec le **même** compte admin (devenu superuser), connexion éditeur, une quête côté apprenant (QR + affiche AR + quiz). Si le SSO était configuré, il l'est désormais dans **Collections → users → Options → OAuth2** (voir `docs/SSO-Authentik.md`) : vérifier qu'il est toujours activé.
+
+Retour arrière : `docker compose --profile prod down`, restaurer l'archive dans `server/pocketbase/pb_data`, revenir au commit précédent (`git checkout <commit 0.22>`), `up -d --build`.
 
 ---
 

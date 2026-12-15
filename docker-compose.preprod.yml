@@ -1,0 +1,16 @@
+# Pre-production stack, next to production on the same machine.
+#   docker compose -p insitu-preprod --env-file .env.preprod -f docker-compose.yml -f docker-compose.preprod.yml --profile prod up -d --build
+# Distinct container names (the base file fixes insitu-*); ports and public URLs come from .env.preprod.
+# Data: this checkout's own server/pocketbase/pb_data (never production's).
+# network_mode bridge: no new compose network (a busy Docker host can run out of address pools);
+# the services never call each other — browsers reach each one through its public URL.
+services:
+  pocketbase:
+    container_name: insitu-preprod-pocketbase
+    network_mode: bridge
+  editor:
+    container_name: insitu-preprod-editor
+    network_mode: bridge
+  apprenant:
+    container_name: insitu-preprod-apprenant
+    network_mode: bridge

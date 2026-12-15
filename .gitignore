@@ -39,3 +39,6 @@ playwright-report/
 # Local API keys — never commit
 tocken.git
 *.key
+
+# Pre-production env (machine-specific URLs, emails)
+.env.preprod

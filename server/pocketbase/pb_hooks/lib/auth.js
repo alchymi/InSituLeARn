@@ -7,7 +7,7 @@ const SETTINGS_ID = "insitusettings1";
 /** Editor sign-up policy: "open" | "sso" | "closed" (app_settings singleton). */
 function signupMode() {
   try {
-    const mode = $app.dao().findRecordById("app_settings", SETTINGS_ID).getString("signupMode");
+    const mode = $app.findRecordById("app_settings", SETTINGS_ID).getString("signupMode");
     return mode === "sso" || mode === "closed" ? mode : "open";
   } catch (_) {
     return "open";
@@ -35,13 +35,13 @@ function promoteIfListed(record) {
   if (!record || record.getString("role") === "admin" || !record.verified()) return false;
   if (listedSuperAdmins().indexOf(record.email().toLowerCase()) < 0) return false;
   record.set("role", "admin");
-  $app.dao().saveRecord(record);
+  $app.save(record);
   return true;
 }
 
 /**
  * Tidy an editor account at sign-in:
- *  - SSO accounts: PocketBase 0.22 does not copy the identity provider's name → take it from
+ *  - SSO accounts: PocketBase may not copy the identity provider's name → take it from
  *    the OAuth2 user (`meta`) when the account has none;
  *  - make the email visible — the users view rule already restricts reading an account to
  *    its owner and super admins, who need it on the admin console.
@@ -57,7 +57,7 @@ function normalizeEditor(record, meta) {
     record.setEmailVisibility(true);
     changed = true;
   }
-  if (changed) $app.dao().saveRecord(record);
+  if (changed) $app.save(record);
 }
 
 module.exports = { signupMode, isSuperAdmin, listedSuperAdmins, promoteIfListed, normalizeEditor };

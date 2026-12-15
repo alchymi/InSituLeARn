@@ -22,8 +22,8 @@ function readJson(record, field, fallback) {
 function loadPublicSpot(spotId) {
   let spot, exp;
   try {
-    spot = $app.dao().findRecordById("targets", spotId);
-    exp = $app.dao().findRecordById("experiences", spot.getString("experience"));
+    spot = $app.findRecordById("targets", spotId);
+    exp = $app.findRecordById("experiences", spot.getString("experience"));
   } catch (_) {
     throw new NotFoundError("Spot introuvable.");
   }

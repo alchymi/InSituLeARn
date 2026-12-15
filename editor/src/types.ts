@@ -1,6 +1,9 @@
 import type { RecordModel } from 'pocketbase';
 
-export type UserRecord = RecordModel & {
+/** A record of one of our collections. SDK ≥ 0.22 no longer types `created`/`updated` (plain autodate fields since PocketBase 0.23); all InSitu collections have both. */
+export type PbRecord = RecordModel & { created: string; updated: string };
+
+export type UserRecord = PbRecord & {
   email: string;
   name?: string;
   role?: 'admin' | 'editor' | '';
@@ -16,7 +19,7 @@ export type UserRecord = RecordModel & {
 };
 
 /** Personal media library item (Médias). */
-export type LibraryRecord = RecordModel & {
+export type LibraryRecord = PbRecord & {
   owner: string;
   title?: string;
   file: string;
@@ -25,7 +28,7 @@ export type LibraryRecord = RecordModel & {
 export type ExperienceStatus = 'draft' | 'published' | 'archived';
 export type NavigationMode = 'free' | 'sequential';
 
-export type ExperienceRecord = RecordModel & {
+export type ExperienceRecord = PbRecord & {
   title: string;
   slug: string;
   description?: string;
@@ -45,7 +48,7 @@ export type ExperienceRecord = RecordModel & {
   createdBy: string;
 };
 
-export type TargetRecord = RecordModel & {
+export type TargetRecord = PbRecord & {
   experience: string;
   name: string;
   description?: string;
@@ -60,7 +63,7 @@ export type TargetRecord = RecordModel & {
 
 export type ArContentType = 'text' | 'image' | 'model3d' | 'embed' | 'info' | 'video' | 'audio' | 'document';
 
-export type ArContentRecord = RecordModel & {
+export type ArContentRecord = PbRecord & {
   experience: string;
   target: string;
   type: ArContentType;
@@ -102,7 +105,7 @@ export interface QuizQuestion {
   choices: QuizChoice[];
 }
 
-export type QuizRecord = RecordModel & {
+export type QuizRecord = PbRecord & {
   experience: string;
   target: string;
   title?: string;
@@ -114,7 +117,7 @@ export type QuizRecord = RecordModel & {
   isActive: boolean;
 };
 
-export type QuizAttemptRecord = RecordModel & {
+export type QuizAttemptRecord = PbRecord & {
   quiz: string;
   experience: string;
   target: string;
@@ -128,7 +131,7 @@ export type QuizAttemptRecord = RecordModel & {
   passed: boolean;
 };
 
-export type LearnerProgressRecord = RecordModel & {
+export type LearnerProgressRecord = PbRecord & {
   learner: string;
   experience: string;
   discovered: string[] | null;
