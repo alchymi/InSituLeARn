@@ -240,8 +240,12 @@ Les 3 premiers doivent retourner 200, le 4ᵉ doit retourner `{"message":"API is
 
 À la première mise en prod, créer le compte super-admin technique de PocketBase :
 
-1. Ouvrir `https://insitupb.futursimple.club/_/` dans un navigateur.
-2. Remplir email + mot de passe → ce compte est **séparé** des utilisateurs éditeurs (qui se créent via self-register sur `insituadmin.futursimple.club/login`).
+1. Créer le compte en ligne de commande (PocketBase 0.43 n'affiche plus de formulaire libre sur `/_/` tant qu'aucun superuser n'existe) :
+   ```bash
+   docker exec insitu-pocketbase /pb/pocketbase superuser upsert --dir=/pb/pb_data admin@exemple.org 'MotDePasseLong'
+   ```
+   Variante : `docker compose logs pocketbase` affiche au premier démarrage un lien `…/_/#/pbinstall/<jeton>` à ouvrir (remplacer `0.0.0.0:8090` par `https://insitupb.futursimple.club`).
+2. Se connecter sur `https://insitupb.futursimple.club/_/`. Ce compte est **séparé** des utilisateurs éditeurs (qui se créent via self-register sur `insituadmin.futursimple.club/login`).
 3. Stocker ce mot de passe en lieu sûr (gestionnaire de secrets).
 
 Vérifie ensuite que les collections métier existent : `experiences`, `targets`, `ar_contents`, `quizzes`, `quiz_attempts`, `learners`, `learner_progress`, `app_settings`, `library`. Si elles sont absentes, regarde `docker compose logs pocketbase` pour des erreurs de migration.
@@ -333,7 +337,7 @@ Demander à l'utilisateur où il veut stocker ces backups (NAS, externe, S3…) 
 
 ```bash
 cd ~/insitu
-git pull          # branche déployée : prod-ready tant qu'elle n'est pas fusionnée dans main
+git pull          # branche déployée : main
 docker compose --profile prod up -d --build
 ```
 
@@ -361,7 +365,26 @@ docker compose logs --tail=30 pocketbase                  # pas d'erreur de migr
 
 Puis vérifier : connexion à `<pb>/_/` avec le **même** compte admin (devenu superuser), connexion éditeur, une quête côté apprenant (QR + affiche AR + quiz). Si le SSO était configuré, il l'est désormais dans **Collections → users → Options → OAuth2** (voir `docs/SSO-Authentik.md`) : vérifier qu'il est toujours activé.
 
-Retour arrière : `docker compose --profile prod down`, restaurer l'archive dans `server/pocketbase/pb_data`, revenir au commit précédent (`git checkout <commit 0.22>`), `up -d --build`.
+Retour arrière : `docker compose --profile prod down`, restaurer l'archive dans `server/pocketbase/pb_data`, revenir au commit précédent (`git checkout ddccef7`, dernier commit en 0.22), `up -d --build`.
+
+Fait sur le home lab (VAVATOR) le 15/12/2026 : 0.22.57 → 0.43.1 sans perte (comptes, quête de démo, médias, progression). Testé après bascule avec les comptes existants : connexions admin / démo / super admin, parcours apprenant complet (QR, affiches AR, quiz notés, carte), écrans de l'éditeur, changement de mot de passe. Sauvegarde d'avant bascule : `F:\insitulearn-backups\pb_data-prod-0.22.57-20261215.tar.gz`.
+
+---
+
+## Préproduction sur la même machine (optionnel)
+
+Pour tester une montée de version sur une **copie** de la prod, sans toucher à la prod : un second checkout (ex. `git worktree add ../insitulearn-preprod main`), un `.env.preprod` (gitignoré) avec d'autres ports et URLs, et `docker-compose.preprod.yml` qui renomme les containers en `insitu-preprod-*`.
+
+```bash
+cd ../insitulearn-preprod
+cp ../insitulearn/.env .env.preprod      # puis changer : ports 18092 / 18081 / 18082, URLs *-preprod
+(cd ../insitulearn && docker compose --profile prod stop pocketbase)    # coupure de quelques secondes : copie cohérente
+cp -r ../insitulearn/server/pocketbase/pb_data server/pocketbase/pb_data
+(cd ../insitulearn && docker compose --profile prod start pocketbase)
+docker compose -p insitu-preprod --env-file .env.preprod -f docker-compose.yml -f docker-compose.preprod.yml --profile prod up -d --build
+```
+
+Dans Cloudflare, 3 hostnames de plus (type HTTP) : `insituadmin-preprod` → `127.0.0.1:18081`, `insituplay-preprod` → `127.0.0.1:18082`, `insitupb-preprod` → `127.0.0.1:18092`. Les comptes sont ceux de la prod au moment de la copie. Arrêt : même commande avec `down` au lieu de `up -d --build`.
 
 ---
 

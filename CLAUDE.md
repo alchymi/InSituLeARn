@@ -156,7 +156,7 @@ L'éditeur affiche un bandeau « republie » quand les spots AR actifs ne corres
 
 ## Modèle de données PocketBase (≠ PRD)
 
-Hiérarchie **réelle, plus plate que le PRD** : `users → experiences → targets → ar_contents`. **Pas** de collections `organizations`, `projects`, `quizzes`, `media`. Le schéma est défini en code dans `server/pocketbase/pb_migrations/*.js` (migrations JS appliquées au démarrage du container) — c'est la source de vérité du schéma, pas le PRD section 12.
+Hiérarchie **réelle, plus plate que le PRD** : `users → experiences → targets → ar_contents`. **Pas** de collections `organizations`, `projects`, `quizzes`, `media`. Le schéma est défini en code dans `server/pocketbase/pb_migrations/*.js` (migrations JS appliquées au démarrage du container) — c'est la source de vérité du schéma, pas le PRD section 12. Depuis le passage en 0.43, le schéma de départ est l'instantané `1797318346_collections_snapshot.js` ; les numéros `1700000000`–`1700000013` cités plus bas désignent les anciennes migrations 0.22 (supprimées, consultables dans l'historique git) qui ont introduit chaque champ.
 
 Points clés :
 - `experiences.slug` (unique, `^[a-z0-9][a-z0-9-]*$`) = identifiant public dans `/e/:slug`.
@@ -170,11 +170,11 @@ Points clés :
 
 **Règles d'accès** : l'accès en écriture est scopé par `createdBy = @request.auth.id` (chaque éditeur ne voit/modifie que ses propres expériences et leurs enfants), **sauf les super admins** (`users.role = 'admin'`, migration `1700000008`) qui ont tous les droits — toujours testé via `(@request.auth.collectionName = 'users' && @request.auth.role = 'admin')` pour qu'un jeton apprenant ne puisse jamais correspondre. Le public lit **uniquement** les ressources d'expériences `status='published' && isPublic=true` (+ `isActive`/`isVisible` pour targets/contents). `users.role` ne peut être posé que par un super admin.
 
-Migration `1700000003_harden_access_rules.js` : une règle d'update PocketBase ne vérifie que l'enregistrement **tel qu'il est stocké**, pas les valeurs soumises. Il faut donc **toujours** contraindre les champs de relation/propriété dans `@request.data` (ex. `@request.data.experience:isset = false || @request.data.experience = experience`), sinon un compte quelconque peut déplacer son contenu dans l'expérience publiée d'un autre. Même logique en création : `ar_contents` exige `target.experience = experience`, `experiences` exige `@request.data.createdBy = @request.auth.id`.
+Règles durcies (ancienne migration `1700000003`, reprises dans l'instantané) : une règle d'update PocketBase ne vérifie que l'enregistrement **tel qu'il est stocké**, pas les valeurs soumises. Il faut donc **toujours** contraindre les champs de relation/propriété dans `@request.body` (ex. `@request.body.experience:isset = false || @request.body.experience = experience`), sinon un compte quelconque peut déplacer son contenu dans l'expérience publiée d'un autre. Même logique en création : `ar_contents` exige `target.experience = experience`, `experiences` exige `@request.body.createdBy = @request.auth.id`. (`@request.data` est la syntaxe 0.22 : elle n'existe plus.)
 
 Côté front, filtres PocketBase **toujours** via `pb.filter('champ = {:param}', { param })`, jamais par interpolation de chaîne (le slug de `/e/:slug` vient de l'URL).
 
-> Modifier le schéma = écrire une **nouvelle** migration JS horodatée dans `pb_migrations/`, jamais éditer une migration déjà appliquée. Quirk PocketBase : muter les `SchemaField` en place (ne pas les spread — ça casse le marshaling Go), cf. commentaires des migrations existantes.
+> Modifier le schéma = écrire une **nouvelle** migration JS horodatée dans `pb_migrations/`, jamais éditer une migration déjà appliquée. Format 0.43 : `migrate((app) => { const c = app.findCollectionByNameOrId("x"); c.fields.add(new TextField({ name: "y" })); app.save(c) }, (app) => { … })` (plus de `Dao` ni de `SchemaField` : c'était l'API 0.22). L'auto-migration est coupée (`--automigrate=false`) : une modif faite dans le tableau de bord n'est **pas** écrite dans le repo.
 
 ## Écarts par rapport au PRD (à connaître avant d'invoquer le PRD)
 
