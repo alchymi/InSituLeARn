@@ -1,6 +1,6 @@
-# Mise en prod — InSituLeARn (home lab)
+# Mise en prod — InSituLeARn
 
-> Guide destiné à un **Claude Code exécuté sur le home lab** pour déployer l'application. Suit les étapes dans l'ordre, ne saute aucune vérification. Demande confirmation avant toute action destructive (kill de container existant, etc).
+> Guide destiné à un **agent (Claude Code) exécuté sur le serveur cible** pour déployer l'application. Les exemples utilisent les domaines `*.futursimple.club` de l'instance d'origine (home lab derrière Cloudflare Tunnel) : les remplacer par ceux de l'instance. Suit les étapes dans l'ordre, ne saute aucune vérification. Demande confirmation avant toute action destructive (kill de container existant, etc).
 >
 > **Avant de commencer**, demande à l'utilisateur, **en un seul message** :
 > - son domaine et les 4 sous-domaines (suggestion ci-dessous) ;
@@ -31,20 +31,11 @@ PocketBase **doit** être exposé en HTTPS via un sous-domaine séparé (ex. `pb
 
 ## Étape 1 — Récupérer le code
 
-**Cas du déménagement du 22 novembre 2026** : si l'utilisateur a apporté le dossier `insitulearn-transfert`, le code récent (branche `prod-ready`) **n'est pas sur GitHub**. Suis le `LISEZMOI.md` de ce dossier : clone du bundle, fichiers hors git, mémoire de Claude.
-
-```bash
-git clone /chemin/vers/insitulearn-transfert/1-code/insitulearn.bundle insitu
-cd insitu && git checkout prod-ready
-git remote set-url origin https://github.com/alchymi/InSituLeARn
-tar -xzf ../insitulearn-transfert/2-fichiers-hors-git.tar.gz   # clé fal.ai, style pack, vidéos, pile LAN
-```
-
-Sinon, depuis GitHub, une fois `prod-ready` poussée ou fusionnée :
+Depuis le dépôt (branche `main`) :
 
 ```bash
 cd ~  # ou le dossier où tu déploies typiquement
-git clone https://github.com/alchymi/InSituLeARn.git insitu
+git clone <url du dépôt> insitu
 cd insitu
 ```
 
@@ -156,9 +147,11 @@ curl -s http://127.0.0.1:${APPRENANT_PORT:-8082}/env.js | head -10   # doit cont
 
 ---
 
-## Étape 5 — Configurer Cloudflare Tunnel
+## Étape 5 — Exposer les services en HTTPS (tunnel ou reverse proxy)
 
-Le tunnel est géré au niveau OS (pas dans ce repo, c'est volontaire). Hypothèse : `cloudflared` est déjà installé et un tunnel existe.
+Le HTTPS est géré hors de ce repo (c'est volontaire). Deux cas : **Cloudflare Tunnel** (5A ou 5B ci-dessous) ou **reverse proxy de l'infra** (Traefik, nginx, Caddy… → passer à 5C).
+
+Cas du tunnel : il est géré au niveau OS. Hypothèse : `cloudflared` est déjà installé et un tunnel existe.
 
 **⚠️ Deux modèles de tunnel — identifier lequel AVANT d'éditer quoi que ce soit :**
 
@@ -224,7 +217,35 @@ sudo systemctl restart cloudflared
 # Ou si géré différemment, adapter
 ```
 
-Test public :
+### 5C — Reverse proxy classique (Traefik, nginx, Caddy…)
+
+Pas de tunnel : le proxy de l'infra porte le HTTPS et renvoie chaque nom de domaine vers le port local du service (`EDITOR_PORT`, `APPRENANT_PORT` pour l'apprenant **et** la page d'accueil, `POCKETBASE_PORT`). Sauvegarder sa configuration avant d'y toucher, et suivre la façon dont l'infra déclare déjà ses autres sites (labels Traefik, fichiers nginx, Caddyfile).
+
+- **Taille des envois** : jusqu'à 50 Mo par fichier (médiathèque, fiches). Sous nginx : `client_max_body_size 60m;` sur l'hôte PocketBase (Caddy et Traefik n'ont pas de limite par défaut).
+- **Console d'admin** : elle utilise un flux temps réel (`/api/realtime`). Sous nginx : `proxy_buffering off;` et `proxy_read_timeout 1h;` sur l'hôte PocketBase.
+- **Vraie IP des clients** : le proxy transmet `X-Forwarded-For` ; dans la console PocketBase → *Settings → Application*, déclarer cet en-tête comme en-tête d'IP de confiance, sinon les journaux et la limite de débit ne voient que l'IP du proxy.
+- **Proxy sur une autre machine** : `BIND_ADDRESS=0.0.0.0` dans `.env`, et pare-feu n'ouvrant les 3 ports qu'à l'IP du proxy.
+- **Console `/_/`** : la réserver aux admins au niveau du proxy (VPN, liste d'IP ou authentification), équivalent de l'étape 8 point 2.
+
+Exemple nginx pour PocketBase (adapter certificats et domaine) :
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name insitupb.exemple.org;
+    client_max_body_size 60m;
+    location / {
+        proxy_pass http://127.0.0.1:8092;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+Test public (remplacer les domaines par ceux de l'instance) :
 ```bash
 curl -s https://insitu.futursimple.club/ -o /dev/null -w "HTTP %{http_code}\n"
 curl -s https://insituadmin.futursimple.club/ -o /dev/null -w "HTTP %{http_code}\n"
