@@ -1,6 +1,6 @@
 # PRD - Application WebAR d’In Situ Learning avec éditeur PocketBase
 
-> **Document d'origine, non tenu à jour.** Les versions et le schéma décrits ici sont ceux du cadrage initial (PocketBase 0.22.21). Le projet tourne aujourd'hui en **PocketBase 0.43.1** avec un modèle de données plus plat : voir `CLAUDE.md` (écarts au PRD) et `MiseEnProd.md`.
+> **Document d'origine, non tenu à jour.** Les versions et le schéma décrits ici sont ceux du cadrage initial (PocketBase 0.22.21). Le projet tourne aujourd'hui en **PocketBase 0.43.1** avec un modèle de données plus plat : voir `CLAUDE.md` (écarts au PRD) et `MiseEnProd.md`. **Ne pas reprendre le Dockerfile de ce document** : il télécharge PocketBase depuis GitHub, qui n'est plus maintenu ; PocketBase se télécharge désormais sur le site de son auteur (voir `server/pocketbase/Dockerfile`).
 
 ## 1. Résumé du projet
 

@@ -1,9 +1,12 @@
 FROM alpine:3.19
 
 ARG PB_VERSION=0.43.1
-# Since Oct 2026 PocketBase is released only on its author's own host (GitHub repo archived,
-# see github.com/pocketbase/pocketbase/discussions/7841). Releases up to 0.22.57 / 0.40.6 also exist on GitHub.
+# Since Oct 2026 PocketBase is released ONLY on its author's own site; the GitHub repo is archived
+# and no longer maintained. Do not switch back to github.com/pocketbase/pocketbase/releases.
+# Release list: https://ganigeorgiev.com/pocketbase/pocketbase/releases
 ARG PB_DOWNLOAD=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download
+# Set by BuildKit (amd64, arm64…); amd64 for the legacy builder.
+ARG TARGETARCH=amd64
 
 RUN apk add --no-cache \
     unzip \
@@ -13,7 +16,7 @@ RUN apk add --no-cache \
 WORKDIR /pb
 
 # Download + verify the published SHA-256 before unpacking.
-RUN zip="pocketbase_${PB_VERSION}_linux_amd64.zip" \
+RUN zip="pocketbase_${PB_VERSION}_linux_${TARGETARCH}.zip" \
     && wget -q -O "$zip" "${PB_DOWNLOAD}/v${PB_VERSION}/${zip}" \
     && wget -q -O checksums.txt "${PB_DOWNLOAD}/v${PB_VERSION}/checksums.txt" \
     && grep " ${zip}\$" checksums.txt | sha256sum -c - \
